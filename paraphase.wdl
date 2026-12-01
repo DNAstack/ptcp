@@ -1,5 +1,7 @@
 version 1.0
 
+import "./wdl-common/wdl/structs.wdl"
+
 workflow paraphase {
   meta {
     title: "Paraphase workflow"
@@ -86,7 +88,8 @@ workflow paraphase {
     File config_file
     String genome_version
     File? annotation_vcf
-    String docker_smrttools
+
+    RuntimeAttributes runtime_attributes
   }
 
   call run_paraphase {
@@ -99,7 +102,7 @@ workflow paraphase {
       config_file               = config_file,
       genome_version            = genome_version,
       annotation_vcf            = annotation_vcf,
-      docker_smrttools          = docker_smrttools
+      runtime_attributes        = runtime_attributes
   }
 
   call call_f8 {
@@ -109,7 +112,7 @@ workflow paraphase {
       paraphase_bam_bai         = run_paraphase.paraphase_bam_bai,
       out_prefix                = "~{sample_name}",
       genome_version            = genome_version,
-      docker_smrttools          = docker_smrttools
+      runtime_attributes        = runtime_attributes
   }
 
   output {
@@ -186,7 +189,7 @@ task run_paraphase {
     Int threads = 4
     Int mem_gb = 8
 
-    String docker_smrttools
+    RuntimeAttributes runtime_attributes
   }
 
   String out_dir = "~{sample_name}_paraphase"
@@ -220,11 +223,16 @@ task run_paraphase {
   }
 
   runtime {
-    docker: docker_smrttools
+    docker: "~{runtime_attributes.container_registry}/ptcp:3.2"
     cpu: threads
-    memory: "~{mem_gb} GB"
+    memory: "~{mem_gb}  GB"
     disk: disk_size + " GB"
     disks: "local-disk " + disk_size + " SSD"
+    preemptible: runtime_attributes.preemptible_tries
+    maxRetries: runtime_attributes.max_retries
+    awsBatchRetryAttempts: runtime_attributes.max_retries  # !UnknownRuntimeKey
+    zones: runtime_attributes.zones
+    cpuPlatform: runtime_attributes.cpu_platform
   }
 }
 
@@ -275,10 +283,10 @@ task call_f8 {
 
     String out_prefix
 
-    String docker_smrttools
-
     Int threads = 1
     Int mem_gb  = 4
+
+    RuntimeAttributes runtime_attributes
   }
 
   String sample_sex = if select_first([sex, "F"]) == "M" then "M" else "F"
@@ -307,10 +315,15 @@ task call_f8 {
 
 
   runtime {
-    docker: docker_smrttools
+    docker: "~{runtime_attributes.container_registry}/ptcp:3.2"
     cpu: threads
-    memory: "~{mem_gb} GB"
+    memory: "~{mem_gb}  GB"
     disk: disk_size + " GB"
     disks: "local-disk " + disk_size + " SSD"
+    preemptible: runtime_attributes.preemptible_tries
+    maxRetries: runtime_attributes.max_retries
+    awsBatchRetryAttempts: runtime_attributes.max_retries  # !UnknownRuntimeKey
+    zones: runtime_attributes.zones
+    cpuPlatform: runtime_attributes.cpu_platform
   }
 }

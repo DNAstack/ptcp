@@ -1,5 +1,7 @@
 version 1.0
 
+import "./wdl-common/wdl/structs.wdl"
+
 workflow trgt {
   meta {
      title: "TRGT workflow"
@@ -86,7 +88,7 @@ workflow trgt {
 
     File trgt_bed
 
-    String docker_smrttools
+    RuntimeAttributes runtime_attributes
   }
 
   call get_reads_overlapping_repeats {
@@ -95,7 +97,7 @@ workflow trgt {
       mapped_bam       = mapped_bam,
       mapped_bam_bai   = mapped_bam_bai,
       trgt_bed         = trgt_bed,
-      docker_smrttools = docker_smrttools
+      runtime_attributes = runtime_attributes
   }
 
   call trgt_genotype {
@@ -107,7 +109,7 @@ workflow trgt {
       ref_fasta        = ref_fasta,
       ref_index        = ref_index,
       trgt_bed         = trgt_bed,
-      docker_smrttools = docker_smrttools
+      runtime_attributes = runtime_attributes
   }
 
   call trgt_plot as trgt_plot_motifs_allele {
@@ -121,7 +123,7 @@ workflow trgt {
       trgt_bed         = trgt_bed,
       methylation      = false,
       waterfall        = false,
-      docker_smrttools = docker_smrttools
+      runtime_attributes = runtime_attributes
   }
 
   call trgt_plot as trgt_plot_meth_allele {
@@ -135,7 +137,7 @@ workflow trgt {
       trgt_bed         = trgt_bed,
       methylation      = true,
       waterfall        = false,
-      docker_smrttools = docker_smrttools
+      runtime_attributes = runtime_attributes
   }
 
   call trgt_plot as trgt_plot_motifs_waterfall {
@@ -149,7 +151,7 @@ workflow trgt {
       trgt_bed         = trgt_bed,
       methylation      = false,
       waterfall        = true,
-      docker_smrttools = docker_smrttools
+      runtime_attributes = runtime_attributes
   }
 
   call trgt_plot as trgt_plot_meth_waterfall {
@@ -163,7 +165,7 @@ workflow trgt {
       trgt_bed         = trgt_bed,
       methylation      = true,
       waterfall        = true,
-      docker_smrttools = docker_smrttools
+      runtime_attributes = runtime_attributes
   }
 
   output {
@@ -229,7 +231,7 @@ task get_reads_overlapping_repeats {
     Int threads = 1
     Int mem_gb  = 4
 
-    String docker_smrttools
+    RuntimeAttributes runtime_attributes
   }
 
   String output_name = "~{sample_name}.repeats.bam"
@@ -261,11 +263,16 @@ task get_reads_overlapping_repeats {
   }
 
   runtime {
-    docker: docker_smrttools
+    docker: "~{runtime_attributes.container_registry}/ptcp:3.2"
     cpu: threads
-    memory: "~{mem_gb} GB"
+    memory: "~{mem_gb}  GB"
     disk: disk_size + " GB"
     disks: "local-disk " + disk_size + " SSD"
+    preemptible: runtime_attributes.preemptible_tries
+    maxRetries: runtime_attributes.max_retries
+    awsBatchRetryAttempts: runtime_attributes.max_retries  # !UnknownRuntimeKey
+    zones: runtime_attributes.zones
+    cpuPlatform: runtime_attributes.cpu_platform
   }
 }
 
@@ -342,7 +349,7 @@ task trgt_genotype {
     Int threads = 8
     Int mem_gb  = 16
 
-    String docker_smrttools
+    RuntimeAttributes runtime_attributes
   }
 
   String out_prefix = "~{sample_name}.trgt"
@@ -374,11 +381,16 @@ task trgt_genotype {
   }
 
   runtime {
-    docker: docker_smrttools
+    docker: "~{runtime_attributes.container_registry}/ptcp:3.2"
     cpu: threads
-    memory: "~{mem_gb} GB"
+    memory: "~{mem_gb}  GB"
     disk: disk_size + " GB"
     disks: "local-disk " + disk_size + " SSD"
+    preemptible: runtime_attributes.preemptible_tries
+    maxRetries: runtime_attributes.max_retries
+    awsBatchRetryAttempts: runtime_attributes.max_retries  # !UnknownRuntimeKey
+    zones: runtime_attributes.zones
+    cpuPlatform: runtime_attributes.cpu_platform
   }
 }
 
@@ -457,7 +469,7 @@ task trgt_plot {
     Int threads = 1
     Int mem_gb  = 4
 
-    String docker_smrttools
+    RuntimeAttributes runtime_attributes
   }
 
   String show          = if (methylation) then "meth" else "motifs"
@@ -487,10 +499,15 @@ task trgt_plot {
   }
 
   runtime {
-    docker: docker_smrttools
+    docker: "~{runtime_attributes.container_registry}/ptcp:3.2"
     cpu: threads
-    memory: "~{mem_gb} GB"
+    memory: "~{mem_gb}  GB"
     disk: disk_size + " GB"
     disks: "local-disk " + disk_size + " SSD"
+    preemptible: runtime_attributes.preemptible_tries
+    maxRetries: runtime_attributes.max_retries
+    awsBatchRetryAttempts: runtime_attributes.max_retries  # !UnknownRuntimeKey
+    zones: runtime_attributes.zones
+    cpuPlatform: runtime_attributes.cpu_platform
   }
 }

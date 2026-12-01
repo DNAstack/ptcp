@@ -4,6 +4,8 @@ import "./common.wdl" as Common
 import "./trgt.wdl" as Trgt
 import "./paraphase.wdl" as Paraphase
 import "./sawfish.wdl" as Sawfish
+import "./ptcp_structs.wdl"
+import "./wdl-common/wdl/structs.wdl"
 
 workflow ptcp {
   meta {
@@ -180,7 +182,8 @@ workflow ptcp {
     File? pt_linear_regression
 
     String log_level        = "INFO"
-    String docker_smrttools = "quay.io/pacbio/ptcp:3.2"
+
+    RuntimeAttributes runtime_attributes
   }
 
   call Common.collect_inputs {
@@ -188,7 +191,7 @@ workflow ptcp {
       sample_sheet     = sample_sheet,
       hifi_reads       = hifi_reads,
       fail_reads       = fail_reads,
-      docker_smrttools = docker_smrttools
+      runtime_attributes = runtime_attributes
   }
 
   scatter (i_chunk in range(length(collect_inputs.chunks))) {
@@ -204,7 +207,7 @@ workflow ptcp {
         ref_fasta        = ref_fasta,
         out_prefix       = "~{sample_name}.mapped",
         log_level        = log_level,
-        docker_smrttools = docker_smrttools
+        runtime_attributes = runtime_attributes
     }
 
     call Trgt.trgt {
@@ -216,7 +219,7 @@ workflow ptcp {
         ref_fasta        = ref_fasta,
         ref_index        = ref_index,
         trgt_bed         = trgt_bed,
-        docker_smrttools = docker_smrttools
+        runtime_attributes = runtime_attributes
     }
 
     call Paraphase.paraphase {
@@ -230,7 +233,7 @@ workflow ptcp {
         config_file                = paraphase_config_yaml,
         genome_version             = genome_version,
         annotation_vcf             = paraphase_annotation_vcf,
-        docker_smrttools           = docker_smrttools
+        runtime_attributes = runtime_attributes
     }
 
     call Sawfish.sawfish {
@@ -241,7 +244,7 @@ workflow ptcp {
         ref_fasta        = ref_fasta,
         ref_index        = ref_index,
         genome_version   = genome_version,
-        docker_smrttools = docker_smrttools
+        runtime_attributes = runtime_attributes
     }
 
     call Common.tar_outputs {
@@ -258,7 +261,7 @@ workflow ptcp {
         f8_json               = paraphase.f8_json,
         sawfish_vcf           = sawfish.vcf,
         sawfish_vcf_tbi       = sawfish.vcf_tbi,
-        docker_smrttools      = docker_smrttools
+        runtime_attributes = runtime_attributes
     }
   }
 
@@ -267,9 +270,9 @@ workflow ptcp {
         tarballs             = tar_outputs.sample_tarball,
         qc_bed               = ptcp_qc_bed,
         pt_linear_regression = pt_linear_regression,
-        docker_smrttools     = docker_smrttools
+        runtime_attributes = runtime_attributes
   }
-  
+
 
   output {
     Array[String] sample_names                      = collect_inputs.sample_names

@@ -1,5 +1,7 @@
 version 1.0
 
+import "./wdl-common/wdl/structs.wdl"
+
 workflow sawfish {
   meta {
     title: "Sawfish workflow"
@@ -57,7 +59,8 @@ workflow sawfish {
     File ref_fasta
     File ref_index
     String genome_version
-    String docker_smrttools
+
+    RuntimeAttributes runtime_attributes
   }
 
   call run_sawfish {
@@ -68,7 +71,7 @@ workflow sawfish {
       ref_fasta = ref_fasta,
       ref_index = ref_index,
       genome_version = genome_version,
-      docker_smrttools = docker_smrttools
+      runtime_attributes = runtime_attributes
   }
 
   output {
@@ -144,7 +147,7 @@ task run_sawfish {
     Int threads = 16
     Int mem_gb = 32
 
-    String docker_smrttools
+    RuntimeAttributes runtime_attributes
   }
 
   String discover_dirname = "~{sample_name}_sawfish_discover"
@@ -197,10 +200,15 @@ task run_sawfish {
   }
 
   runtime {
-    docker: docker_smrttools
+    docker: "~{runtime_attributes.container_registry}/ptcp:3.2"
     cpu: threads
-    memory: "~{mem_gb} GB"
+    memory: "~{mem_gb}  GB"
     disk: disk_size + " GB"
     disks: "local-disk " + disk_size + " SSD"
+    preemptible: runtime_attributes.preemptible_tries
+    maxRetries: runtime_attributes.max_retries
+    awsBatchRetryAttempts: runtime_attributes.max_retries  # !UnknownRuntimeKey
+    zones: runtime_attributes.zones
+    cpuPlatform: runtime_attributes.cpu_platform
   }
 }
