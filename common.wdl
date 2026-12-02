@@ -101,9 +101,13 @@ task pbmm2_align_hifi {
       help: "Name of the sample being processed",
       label: "Sample name"
     }
-    unmapped_bam: {
-      help: "Input unmapped BAM file",
-      label: "Unmapped BAM"
+    hifi_reads: {
+      help: "Set of HiFi reads for the sample",
+      label: "HiFi reads"
+    }
+    fail_reads: {
+      help: "Set of fail reads for the sample",
+      label: "Fail reads"
     }
     ref_fasta: {
       help: "Reference genome in FASTA format",
@@ -145,7 +149,8 @@ task pbmm2_align_hifi {
 
   input {
     String sample_name
-    File unmapped_bam
+    Array[File] hifi_reads
+    Array[File] fail_reads
 
     File ref_fasta
 
@@ -159,10 +164,14 @@ task pbmm2_align_hifi {
     RuntimeAttributes runtime_attributes
   }
 
-  Int disk_size = ceil((size(unmapped_bam, 'GB') + size(ref_fasta, 'GB')) * 3 + 20)
+  Int disk_size = ceil(size([hifi_reads, fail_reads, ref_fasta], 'GB') * 3 + 20)
 
   command <<<
     set -vex
+
+    cat ~{write_lines(hifi_reads)} \
+      ~{write_lines(fail_reads)} \
+    > "~{sample_name}.reads.fofn"
 
     pbmm2 \
       align \
@@ -176,10 +185,10 @@ task pbmm2_align_hifi {
       --sample "~{sample_name}" \
       --unmapped \
       ~{ref_fasta} \
-      ~{unmapped_bam} \
-      ~{out_prefix}.bam
+      "~{sample_name}.reads.fofn" \
+      "~{out_prefix}.bam"
 
-    pbindex --num-threads ~{threads} ~{out_prefix}.bam
+    pbindex --num-threads ~{threads} "~{out_prefix}.bam"
   >>>
 
   output {

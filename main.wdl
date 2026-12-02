@@ -1,11 +1,11 @@
 version 1.0
 
+import "./ptcp_structs.wdl"
+import "./wdl-common/wdl/structs.wdl"
 import "./common.wdl" as Common
 import "./trgt.wdl" as Trgt
 import "./paraphase.wdl" as Paraphase
 import "./sawfish.wdl" as Sawfish
-import "./ptcp_structs.wdl"
-import "./wdl-common/wdl/structs.wdl"
 
 workflow ptcp {
   meta {
@@ -164,9 +164,7 @@ workflow ptcp {
   }
 
   input {
-    File sample_sheet
-    Array[File] hifi_reads
-    Array[File]? fail_reads
+    Array[Sample] samples
 
     File ref_fasta
     File ref_index
@@ -186,34 +184,24 @@ workflow ptcp {
     RuntimeAttributes runtime_attributes
   }
 
-  call Common.collect_inputs {
-    input:
-      sample_sheet     = sample_sheet,
-      hifi_reads       = hifi_reads,
-      fail_reads       = fail_reads,
-      runtime_attributes = runtime_attributes
-  }
+  scatter (sample in samples) {
+    String sample_id = sample.sample_id
 
-  scatter (i_chunk in range(length(collect_inputs.chunks))) {
-    File   chunk_bam        = collect_inputs.chunks[i_chunk]
-    String sample_name      = collect_inputs.sample_names[i_chunk]
-    String sample_sex       = collect_inputs.sample_sexes[i_chunk]
-
-    File unmapped_bam = chunk_bam
     call Common.pbmm2_align_hifi {
       input:
-        sample_name      = sample_name,
-        unmapped_bam     = unmapped_bam,
-        ref_fasta        = ref_fasta,
-        out_prefix       = "~{sample_name}.mapped",
-        log_level        = log_level,
+        sample_name = sample_id,
+        hifi_reads = sample.hifi_reads,
+        fail_reads = sample.fail_reads,
+        ref_fasta = ref_fasta,
+        out_prefix = "~{sample_id}.mapped",
+        log_level = log_level,
         runtime_attributes = runtime_attributes
     }
 
     call Trgt.trgt {
       input:
-        sample_name      = sample_name,
-        sex              = sample_sex,
+        sample_name      = sample_id,
+        sex              = sample.sex,
         mapped_bam       = pbmm2_align_hifi.mapped_bam,
         mapped_bam_bai   = pbmm2_align_hifi.mapped_bam_bai,
         ref_fasta        = ref_fasta,
@@ -224,8 +212,8 @@ workflow ptcp {
 
     call Paraphase.paraphase {
       input:
-        sample_name                = sample_name,
-        sex                        = sample_sex,
+        sample_name                = sample_id,
+        sex                        = sample.sex,
         mapped_bam                 = pbmm2_align_hifi.mapped_bam,
         mapped_bam_bai             = pbmm2_align_hifi.mapped_bam_bai,
         ref_fasta                  = ref_fasta,
@@ -238,7 +226,7 @@ workflow ptcp {
 
     call Sawfish.sawfish {
       input:
-        sample_name      = sample_name,
+        sample_name      = sample_id,
         mapped_bam       = pbmm2_align_hifi.mapped_bam,
         mapped_bam_bai   = pbmm2_align_hifi.mapped_bam_bai,
         ref_fasta        = ref_fasta,
@@ -249,7 +237,7 @@ workflow ptcp {
 
     call Common.tar_outputs {
       input:
-        sample_name           = sample_name,
+        sample_name           = sample_id,
         mapped_bam            = pbmm2_align_hifi.mapped_bam,
         mapped_bam_bai        = pbmm2_align_hifi.mapped_bam_bai,
         trgt_vcf              = trgt.vcf,
@@ -275,7 +263,7 @@ workflow ptcp {
 
 
   output {
-    Array[String] sample_names                      = collect_inputs.sample_names
+    Array[String] sample_ids                      = sample_id
 
     Array[File] mapped_bam                          = pbmm2_align_hifi.mapped_bam
     Array[File] mapped_bam_bai                      = pbmm2_align_hifi.mapped_bam_bai

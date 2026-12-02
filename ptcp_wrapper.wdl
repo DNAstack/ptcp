@@ -49,18 +49,9 @@ workflow ptcp_wrapper {
 
   RuntimeAttributes runtime_attributes = backend_configuration.spot_runtime_attributes
 
-  call create_sample_sheet {
-    input:
-      batch_id = batch_id,
-      samples = samples,
-      runtime_attributes = runtime_attributes
-  }
-
   call PTCP.ptcp {
     input:
-      sample_sheet = create_sample_sheet.sample_sheet,
-      hifi_reads = create_sample_sheet.hifi_reads,
-      fail_reads = create_sample_sheet.fail_reads,
+      samples = samples,
       ref_fasta = reference_fasta.data,
       ref_index = reference_fasta.data_index,
       trgt_bed = trgt_bed,
@@ -177,7 +168,7 @@ workflow ptcp_wrapper {
   Map[String, Array[String]] index_outputs = select_first([workflow_index_outputs_uploaded, workflow_index_outputs_pre_upload])
 
   output {
-    Array[String] sample_ids = ptcp.sample_names
+    Array[String] sample_ids = ptcp.sample_ids
 
     # Alignments
     Array[File] mapped_bam = data_outputs["mapped_bam"] # !FileCoercion
@@ -209,50 +200,5 @@ workflow ptcp_wrapper {
     Array[File] sawfish_vcf_tbi = index_outputs["sawfish_vcf_tbi"] # !FileCoercion
     Array[File] sawfish_minimap2_bam = data_outputs["sawfish_minimap2_bam"] # !FileCoercion
     Array[File] sawfish_minimap2_bam_bai = index_outputs["sawfish_minimap2_bam"] # !FileCoercion
-  }
-}
-
-task create_sample_sheet {
-  input {
-    String batch_id
-    Array[Sample] samples
-
-    RuntimeAttributes runtime_attributes
-  }
-
-  # TODO
-  Int disk_size = 100
-  Int threads = 2
-  Int mem_gb = 4
-
-  command <<<
-    set -euo pipefail
-
-    # TODO somthing somethign make the sample sheet
-    cat "~{write_json(samples)}"
-
-    touch "~{batch_id}.sample_sheet.csv"
-    touch "~{batch_id}.hifi_reads.txt"
-    touch "~{batch_id}.fail_reads.txt"
-  >>>
-
-  output {
-    File sample_sheet = "~{batch_id}.sample_sheet.csv"
-
-    Array[File] hifi_reads = read_lines("~{batch_id}.hifi_reads.txt")
-    Array[File] fail_reads = read_lines("~{batch_id}.fail_reads.txt")
-  }
-
-  runtime {
-    docker: "~{runtime_attributes.container_registry}/ptcp:3.2"
-    cpu: threads
-    memory: "~{mem_gb}  GB"
-    disk: disk_size + " GB"
-    disks: "local-disk " + disk_size + " SSD"
-    preemptible: runtime_attributes.preemptible_tries
-    maxRetries: runtime_attributes.max_retries
-    awsBatchRetryAttempts: runtime_attributes.max_retries  # !UnknownRuntimeKey
-    zones: runtime_attributes.zones
-    cpuPlatform: runtime_attributes.cpu_platform
   }
 }
