@@ -80,6 +80,7 @@ workflow ptcp_wrapper {
   ## Paraphase
   Array[String] output_paraphase_bam = ptcp.paraphase_bam # !StringCoercion
   Array[String] output_paraphase_json = ptcp.paraphase_json # !StringCoercion
+  Array[String] output_paraphase_vcfs = select_all(ptcp.paraphase_vcfs) # !StringCoercion
   Array[String] output_havanno_json = select_all(ptcp.havanno_json) # !StringCoercion
   Array[String] output_f8_vcf = ptcp.f8_vcf # !StringCoercion
   Array[String] output_f8_json = ptcp.f8_json # !StringCoercion
@@ -103,6 +104,7 @@ workflow ptcp_wrapper {
     "reads_overlapping_repeats": output_reads_overlapping_repeats,
     "paraphase_bam": output_paraphase_bam,
     "paraphase_json": output_paraphase_json,
+    "paraphase_vcf": output_paraphase_vcfs,
     "havanno_json": output_havanno_json,
     "f8_vcf": output_f8_vcf,
     "f8_json": output_f8_json,
@@ -190,7 +192,7 @@ workflow ptcp_wrapper {
     Array[File] paraphase_bam = data_outputs["paraphase_bam"] # !FileCoercion
     Array[File] paraphase_bam_bai = index_outputs["paraphase_bam"] # !FileCoercion
     Array[File] paraphase_json = data_outputs["paraphase_json"] # !FileCoercion
-    # Array[Array[File]] paraphase_vcfs = ???
+    Array[File] paraphase_vcfs = data_outputs["paraphase_vcfs"] # !FileCoercion
     Array[File] havanno_json = data_outputs["havanno_json"] # !FileCoercion
     Array[File] f8_vcf = data_outputs["f8_vcf"] # !FileCoercion
     Array[File] f8_json = data_outputs["f8_json"] # !FileCoercion

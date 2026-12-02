@@ -119,7 +119,7 @@ workflow paraphase {
     File paraphase_bam          = run_paraphase.paraphase_bam
     File paraphase_bam_bai      = run_paraphase.paraphase_bam_bai
     File paraphase_json         = run_paraphase.paraphase_json
-    Array[File] paraphase_vcfs  = run_paraphase.paraphase_vcfs
+    File? paraphase_vcfs        = run_paraphase.vcfs_tar
     File? havanno_json          = run_paraphase.havanno_json
     File f8_vcf                 = call_f8.vcf
     File f8_json                = call_f8.json
@@ -212,13 +212,18 @@ task run_paraphase {
     ~{if defined(annotation_vcf) then
       "havanno --variant-vcf " + annotation_vcf + " --paraphase-dir " + out_dir + " > " + sample_name + ".havanno.json"
       else ""}
+
+    # tarball the VCFs if they exist
+    if ls "~{out_dir}/~{sample_name}_paraphase_vcfs/*.vcf" &> /dev/null; then
+      tar --gzip --create --verbose --file "~{sample_name}.paraphase_vcfs.tar.gz" "~{sample_name}_paraphase_vcfs/*.vcf"
+    fi
   >>>
 
   output {
     File paraphase_bam         = "~{out_dir}/~{sample_name}.paraphase.bam"
     File paraphase_bam_bai     = "~{out_dir}/~{sample_name}.paraphase.bam.bai"
     File paraphase_json        = "~{out_dir}/~{sample_name}.paraphase.json"
-    Array[File] paraphase_vcfs = glob("~{out_dir}/~{sample_name}_paraphase_vcfs/*")
+    File? vcfs_tar             = "~{sample_name}.paraphase_vcfs.tar.gz"
     File? havanno_json         = "~{sample_name}.havanno.json"
   }
 

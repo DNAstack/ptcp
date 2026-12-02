@@ -282,7 +282,7 @@ workflow ptcp {
     Array[File] paraphase_bam                       = paraphase.paraphase_bam
     Array[File] paraphase_bam_bai                   = paraphase.paraphase_bam_bai
     Array[File] paraphase_json                      = paraphase.paraphase_json
-    Array[Array[File]] paraphase_vcfs               = paraphase.paraphase_vcfs
+    Array[File?] paraphase_vcfs                     = paraphase.paraphase_vcfs
     Array[File?] havanno_json                       = paraphase.havanno_json
     Array[File] f8_vcf                              = paraphase.f8_vcf
     Array[File] f8_json                             = paraphase.f8_json
