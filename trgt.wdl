@@ -115,7 +115,7 @@ workflow trgt {
   call trgt_plot as trgt_plot_motifs_allele {
     input:
       sample_name      = sample_name,
-      vcf              = trgt_genotype.vcf,
+      vcf              = trgt_genotype.unzipped_vcf,
       spanning_bam     = trgt_genotype.spanning_bam,
       spanning_bam_bai = trgt_genotype.spanning_bam_bai,
       ref_fasta        = ref_fasta,
@@ -129,7 +129,7 @@ workflow trgt {
   call trgt_plot as trgt_plot_meth_allele {
     input:
       sample_name      = sample_name,
-      vcf              = trgt_genotype.vcf,
+      vcf              = trgt_genotype.unzipped_vcf,
       spanning_bam     = trgt_genotype.spanning_bam,
       spanning_bam_bai = trgt_genotype.spanning_bam_bai,
       ref_fasta        = ref_fasta,
@@ -143,7 +143,7 @@ workflow trgt {
   call trgt_plot as trgt_plot_motifs_waterfall {
     input:
       sample_name      = sample_name,
-      vcf              = trgt_genotype.vcf,
+      vcf              = trgt_genotype.unzipped_vcf,
       spanning_bam     = trgt_genotype.spanning_bam,
       spanning_bam_bai = trgt_genotype.spanning_bam_bai,
       ref_fasta        = ref_fasta,
@@ -157,7 +157,7 @@ workflow trgt {
   call trgt_plot as trgt_plot_meth_waterfall {
     input:
       sample_name      = sample_name,
-      vcf              = trgt_genotype.vcf,
+      vcf              = trgt_genotype.unzipped_vcf,
       spanning_bam     = trgt_genotype.spanning_bam,
       spanning_bam_bai = trgt_genotype.spanning_bam_bai,
       ref_fasta        = ref_fasta,
@@ -169,7 +169,9 @@ workflow trgt {
   }
 
   output {
-    File vcf                             = trgt_genotype.vcf
+    File unzipped_vcf                    = trgt_genotype.unzipped_vcf
+    File trgt_vcf                        = trgt_genotype.vcf
+    File trgt_vcf_index                  = trgt_genotype.vcf_index
     File spanning_bam                    = trgt_genotype.spanning_bam
     File spanning_bam_bai                = trgt_genotype.spanning_bam_bai
     File images_motifs_allele            = trgt_plot_motifs_allele.images
@@ -367,15 +369,27 @@ task trgt_genotype {
       --karyotype ~{karyotype} \
       --reads ~{mapped_bam} \
       --repeats ~{trgt_bed} \
-      --output-prefix ~{out_prefix}
+      --output-prefix "~{out_prefix}"
 
-    gunzip -c "~{out_prefix}.vcf.gz" > ~{out_prefix}.vcf
+    bcftools sort \
+      --output-type z \
+      --output "~{out_prefix}.trgt.sorted.vcf.gz" \
+      "~{out_prefix}.vcf.gz"
+
+    bcftools index \
+      ~{if threads > 1 then "--threads " + (threads - 1) else ""} \
+      --tbi \
+      "~{out_prefix}.trgt.sorted.vcf.gz"
+
+    gunzip -c "~{out_prefix}.trgt.sorted.vcf.gz" > "~{out_prefix}.vcf"
     samtools sort -o ~{out_prefix}.sorted.spanning.bam ~{out_prefix}.spanning.bam
     samtools index ~{out_prefix}.sorted.spanning.bam
   >>>
 
   output {
-    File vcf              = "~{out_prefix}.vcf"
+    File unzipped_vcf              = "~{out_prefix}.vcf"
+    File vcf = "~{out_prefix}.trgt.sorted.vcf.gz"
+    File vcf_index = "~{out_prefix}.trgt.sorted.vcf.gz.tbi"
     File spanning_bam     = "~{out_prefix}.sorted.spanning.bam"
     File spanning_bam_bai = "~{out_prefix}.sorted.spanning.bam.bai"
   }

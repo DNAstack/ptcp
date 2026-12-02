@@ -240,7 +240,7 @@ workflow ptcp {
         sample_name           = sample_id,
         mapped_bam            = pbmm2_align_hifi.mapped_bam,
         mapped_bam_bai        = pbmm2_align_hifi.mapped_bam_bai,
-        trgt_vcf              = trgt.vcf,
+        trgt_vcf              = trgt.unzipped_vcf,
         trgt_spanning_bam     = trgt.spanning_bam,
         trgt_spanning_bam_bai = trgt.spanning_bam_bai,
         paraphase_json        = paraphase.paraphase_json,
@@ -263,12 +263,13 @@ workflow ptcp {
 
 
   output {
-    Array[String] sample_ids                      = sample_id
+    Array[String] sample_ids = sample_id
 
     Array[File] mapped_bam                          = pbmm2_align_hifi.mapped_bam
     Array[File] mapped_bam_bai                      = pbmm2_align_hifi.mapped_bam_bai
 
-    Array[File] trgt_vcf                            = trgt.vcf
+    Array[File] trgt_vcf                            = trgt.trgt_vcf
+    Array[File] trgt_vcf_index                      = trgt.trgt_vcf_index
     Array[File] trgt_spanning_bam                   = trgt.spanning_bam
     Array[File] trgt_spanning_bam_bai               = trgt.spanning_bam_bai
     Array[File] images_motifs_allele                = trgt.images_motifs_allele

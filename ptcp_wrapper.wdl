@@ -114,6 +114,7 @@ workflow ptcp_wrapper {
 
   # We use the same output names as above but target the _index files, so that the indices are written alongside the VCFs
   Array[String] output_mapped_bam_bai = ptcp.mapped_bam_bai # !StringCoercion
+  Array[String] output_trgt_vcf_index = ptcp.trgt_vcf_index # !StringCoercion
   Array[String] output_trgt_spanning_bam_bai = ptcp.trgt_spanning_bam_bai # !StringCoercion
   Array[String] output_reads_overlapping_repeats_bai = ptcp.reads_overlapping_repeats_bai # !StringCoercion
   Array[String] output_paraphase_bam_bai = ptcp.paraphase_bam_bai # !StringCoercion
@@ -122,6 +123,7 @@ workflow ptcp_wrapper {
 
   Map[String, Array[String]] workflow_index_outputs_pre_upload = {
     "mapped_bam": output_mapped_bam_bai,
+    "trgt_vcf": output_trgt_vcf_index,
     "trgt_spanning_bam": output_trgt_spanning_bam_bai,
     "reads_overlapping_repeats": output_reads_overlapping_repeats_bai,
     "paraphase_bam": output_paraphase_bam_bai,
