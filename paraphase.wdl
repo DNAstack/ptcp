@@ -197,7 +197,7 @@ task run_paraphase {
   Int disk_size = ceil((size(mapped_bam, 'GB') + size(ref_fasta, 'GB')) * 2 + 20)
 
   command <<<
-    set -e
+    set -euo pipefail
 
     paraphase \
       --bam ~{mapped_bam} \
@@ -299,7 +299,7 @@ task call_f8 {
   Int disk_size = ceil(size(paraphase_bam, 'GB') * 2 + 10)
 
   command <<<
-    set -e
+    set -euo pipefail
 
     f8_inversion.py \
       --bam ~{paraphase_bam} \

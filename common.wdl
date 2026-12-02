@@ -58,7 +58,8 @@ task collect_inputs {
   Int disk_size = ceil(size(hifi_reads, 'GB') * 3 + size(select_first([fail_reads, []]), 'GB') * 3 + 20)
 
   command <<<
-    set -e
+    set -euo pipefail
+
     collect_inputs.py \
       --hifi-bams "~{sep=';' hifi_reads}" \
       --fail-bams "~{sep=';' select_first([fail_reads,[]])}" \
@@ -168,6 +169,7 @@ task pbmm2_align_hifi {
 
   command <<<
     set -vex
+    set -uo pipefail
 
     cat ~{write_lines(hifi_reads)} \
       ~{write_lines(fail_reads)} \
@@ -299,8 +301,8 @@ task tar_outputs {
   String output_tarball = "~{sample_id}.tar"
 
    command <<<
-     set -e
-     tar --create --verbose --file ~{output_tarball} \
+    set -euo pipefail
+    tar --create --verbose --file ~{output_tarball} \
       --transform 's|.*/||g' \
       ~{mapped_bam} \
       ~{mapped_bam_bai} \
@@ -383,7 +385,8 @@ task ptcp_qc {
 
   # Note: ptcp-qc does not consume Paraphase VCFs (yet), so they are omitted from the manifest
   command <<<
-    set -e
+    set -euo pipefail
+
     mkdir -p ~{output_dir}
     mkdir -p extracted_tarballs
 

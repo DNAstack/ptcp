@@ -244,7 +244,7 @@ task get_reads_overlapping_repeats {
   Int disk_size = ceil(size(mapped_bam, 'GB') * 2 + 10)
 
   command <<<
-    set -e
+    set -euo pipefail
 
     awk -v sz=~{expand_size} \
       '{if ($2 < sz) { print $1"\t0\t"$3 + sz} else {print $1"\t"$2 - sz"\t"$3 + sz} }' \
@@ -360,7 +360,7 @@ task trgt_genotype {
   Int disk_size = ceil((size(mapped_bam, 'GB') + size(ref_fasta, 'GB')) * 2 + 20)
 
   command <<<
-    set -e
+    set -euo pipefail
 
     trgt --verbose genotype \
       --threads ~{threads} \
@@ -494,6 +494,8 @@ task trgt_plot {
 
   # Note: bcftools is provided by the SMRT Link toolchain in the container
   command <<<
+    set -euo pipefail
+
     bcftools query -f '%INFO/TRID\n' ~{vcf} | while read -r i; do
       trgt plot \
         --repeat-id "$i" \
