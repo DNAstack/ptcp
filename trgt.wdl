@@ -246,17 +246,17 @@ task get_reads_overlapping_repeats {
   command <<<
     set -euo pipefail
 
-    awk -v sz=~{expand_size} \
+    awk -v sz="~{expand_size}" \
       '{if ($2 < sz) { print $1"\t0\t"$3 + sz} else {print $1"\t"$2 - sz"\t"$3 + sz} }' \
       ~{trgt_bed} \
-      > ~{expanded_bed_name}
+      > "~{expanded_bed_name}"
 
     samtools view \
       --write-index \
       --use-index \
-      --target-file ~{expanded_bed_name} \
-      --output ~{output_name_with_index} \
-      ~{mapped_bam}
+      --target-file "~{expanded_bed_name}" \
+      --output "~{output_name_with_index}" \
+      "~{mapped_bam}"
   >>>
 
   output {
@@ -363,12 +363,12 @@ task trgt_genotype {
     set -euo pipefail
 
     trgt --verbose genotype \
-      --threads ~{threads} \
+      --threads "~{threads}" \
       --preset targeted \
-      --genome ~{ref_fasta} \
-      --karyotype ~{karyotype} \
-      --reads ~{mapped_bam} \
-      --repeats ~{trgt_bed} \
+      --genome "~{ref_fasta}" \
+      --karyotype "~{karyotype}" \
+      --reads "~{mapped_bam}" \
+      --repeats "~{trgt_bed}" \
       --output-prefix "~{out_prefix}"
 
     bcftools sort \
@@ -496,18 +496,18 @@ task trgt_plot {
   command <<<
     set -euo pipefail
 
-    bcftools query -f '%INFO/TRID\n' ~{vcf} | while read -r i; do
+    bcftools query -f '%INFO/TRID\n' "~{vcf}" | while read -r i; do
       trgt plot \
         --repeat-id "$i" \
-        --genome ~{ref_fasta} \
-        --repeats ~{trgt_bed} \
-        --spanning-reads ~{spanning_bam} \
-        --vcf ~{vcf} \
-        --show ~{show} \
-        --plot-type ~{plot_type} \
+        --genome "~{ref_fasta}" \
+        --repeats "~{trgt_bed}" \
+        --spanning-reads "~{spanning_bam}" \
+        --vcf "~{vcf}" \
+        --show "~{show}" \
+        --plot-type "~{plot_type}" \
         --image "~{output_prefix}.$(printf '%s' "$i").trgt_plot.svg"
     done;
-    python3 -m zipfile -c ~{output_prefix}.trgt_plots.zip ./*.trgt_plot.svg
+    python3 -m zipfile -c "~{output_prefix}.trgt_plots.zip" ./*.trgt_plot.svg
   >>>
 
   output {

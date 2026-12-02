@@ -168,28 +168,28 @@ task run_sawfish {
       HBA_REGION="chr16:126123-209491"
     fi
 
-    samtools view -h -e "[rq]>=0.99" -T ~{ref_fasta} ~{mapped_bam} ${HBA_REGION} | \
+    samtools view -h -e "[rq]>=0.99" -T "~{ref_fasta}" "~{mapped_bam}" "${HBA_REGION}" | \
     samtools fastq -T MM,ML - | \
-    minimap2 -a -y -x map-hifi -Y -E 1,0 ~{ref_fasta} - | \
+    minimap2 -a -y -x map-hifi -Y -E 1,0 "~{ref_fasta}" - | \
     samtools view -b -h | \
-    samtools sort > ~{minimap2_bam_filename}
+    samtools sort > "~{minimap2_bam_filename}"
 
-    samtools index ~{minimap2_bam_filename}
+    samtools index "~{minimap2_bam_filename}"
 
     sawfish discover \
       --disable-cnv \
-      --threads ~{threads} \
-      --ref ~{ref_fasta} \
-      --bam ~{minimap2_bam_filename} \
-      --output-dir ~{discover_dirname}
+      --threads "~{threads}" \
+      --ref "~{ref_fasta}" \
+      --bam "~{minimap2_bam_filename}" \
+      --output-dir "~{discover_dirname}"
 
     sawfish joint-call \
-      --threads ~{threads} \
-      --sample ~{discover_dirname} \
-      --output-dir ~{call_dirname}
+      --threads "~{threads}" \
+      --sample "~{discover_dirname}" \
+      --output-dir "~{call_dirname}"
 
-    mv ~{call_dirname}/genotyped.sv.vcf.gz ~{call_dirname}/~{sample_id}.sv.vcf.gz
-    mv ~{call_dirname}/genotyped.sv.vcf.gz.tbi ~{call_dirname}/~{sample_id}.sv.vcf.gz.tbi
+    mv "~{call_dirname}/genotyped.sv.vcf.gz" "~{call_dirname}/~{sample_id}.sv.vcf.gz"
+    mv "~{call_dirname}/genotyped.sv.vcf.gz.tbi" "~{call_dirname}/~{sample_id}.sv.vcf.gz.tbi"
   >>>
 
   output {

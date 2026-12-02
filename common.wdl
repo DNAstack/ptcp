@@ -63,7 +63,7 @@ task collect_inputs {
     collect_inputs.py \
       --hifi-bams "~{sep=';' hifi_reads}" \
       --fail-bams "~{sep=';' select_first([fail_reads,[]])}" \
-      --threads ~{threads} \
+      --threads "~{threads}" \
       --output biosamples.txt \
       --chunk-bams chunk_bams.txt
 
@@ -171,22 +171,22 @@ task pbmm2_align_hifi {
     set -vex
     set -uo pipefail
 
-    cat ~{write_lines(hifi_reads)} \
-      ~{write_lines(fail_reads)} \
+    cat "~{write_lines(hifi_reads)}" \
+      "~{write_lines(fail_reads)}" \
     > "~{sample_id}.reads.fofn"
 
     pbmm2 \
       align \
-      --log-level ~{log_level} \
+      --log-level "~{log_level}" \
       --log-file pbmm2.log \
       --alarms alarms.json \
-      --num-threads ~{threads} \
+      --num-threads "~{threads}" \
       --sort \
       --preset HiFi \
       --report-json mapping_stats.report.json \
       --sample "~{sample_id}" \
       --unmapped \
-      ~{ref_fasta} \
+      "~{ref_fasta}" \
       "~{sample_id}.reads.fofn" \
       "~{out_prefix}.bam"
 
@@ -302,19 +302,19 @@ task tar_outputs {
 
    command <<<
     set -euo pipefail
-    tar --create --verbose --file ~{output_tarball} \
+    tar --create --verbose --file "~{output_tarball}" \
       --transform 's|.*/||g' \
-      ~{mapped_bam} \
-      ~{mapped_bam_bai} \
-      ~{trgt_vcf} \
-      ~{trgt_spanning_bam} \
-      ~{trgt_spanning_bam_bai} \
-      ~{paraphase_json} \
-      ~{paraphase_bam} \
-      ~{paraphase_bam_bai} \
-      ~{f8_json} \
-      ~{sawfish_vcf} \
-      ~{sawfish_vcf_tbi}
+      "~{mapped_bam}" \
+      "~{mapped_bam_bai}" \
+      "~{trgt_vcf}" \
+      "~{trgt_spanning_bam}" \
+      "~{trgt_spanning_bam_bai}" \
+      "~{paraphase_json}" \
+      "~{paraphase_bam}" \
+      "~{paraphase_bam_bai}" \
+      "~{f8_json}" \
+      "~{sawfish_vcf}" \
+      "~{sawfish_vcf_tbi}"
    >>>
 
    output {
@@ -387,7 +387,7 @@ task ptcp_qc {
   command <<<
     set -euo pipefail
 
-    mkdir -p ~{output_dir}
+    mkdir -p "~{output_dir}"
     mkdir -p extracted_tarballs
 
     for tar in ~{sep=' ' tarballs}; do
@@ -434,10 +434,10 @@ with open("~{manifest_filename}", "w") as f:
 print("Created manifest at ~{manifest_filename}")
 EOF
     ptcp-qc -v analyze \
-      --manifest ~{manifest_filename} \
-      --targets-bed ~{qc_bed} \
-      --output-prefix ~{output_dir}/~{output_prefix} \
-      --threads ~{threads} \
+      --manifest "~{manifest_filename}" \
+      --targets-bed "~{qc_bed}" \
+      --output-prefix "~{output_dir}/~{output_prefix}" \
+      --threads "~{threads}" \
       --json
 
     ~{if defined(pt_linear_regression) then
@@ -446,8 +446,8 @@ EOF
   else ""
 }
 
-    ptcpqc_json_to_csv.py --inputs ~{output_dir}/~{output_prefix}*.json \
-      -o ~{output_dir}/~{output_prefix}.csv
+    ptcpqc_json_to_csv.py --inputs "~{output_dir}"/"~{output_prefix}"*.json \
+      -o "~{output_dir}/~{output_prefix}.csv"
 
     rm --recursive --force --verbose extracted_tarballs
   >>>

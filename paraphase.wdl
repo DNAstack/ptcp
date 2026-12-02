@@ -200,12 +200,12 @@ task run_paraphase {
     set -euo pipefail
 
     paraphase \
-      --bam ~{mapped_bam} \
-      --reference ~{ref_fasta} \
-      --out ~{out_dir} \
-      --genome ~{genome_version} \
-      --threads ~{threads} \
-      --config ~{config_file} \
+      --bam "~{mapped_bam}" \
+      --reference "~{ref_fasta}" \
+      --out "~{out_dir}" \
+      --genome "~{genome_version}" \
+      --threads "~{threads}" \
+      --config "~{config_file}" \
       --write-nocalls-in-vcf \
       --targeted
 
@@ -302,15 +302,15 @@ task call_f8 {
     set -euo pipefail
 
     f8_inversion.py \
-      --bam ~{paraphase_bam} \
-      --prefix ~{out_prefix} \
-      --genome ~{genome_version} \
+      --bam "~{paraphase_bam}" \
+      --prefix "~{out_prefix}" \
+      --genome "~{genome_version}" \
       --json \
-      --sex ~{sample_sex} \
+      --sex "~{sample_sex}" \
       --out out/
 
-    mv out/~{out_prefix}.f8inversion.vcf ~{out_prefix}.f8inversion.vcf
-    mv out/~{out_prefix}.f8inversion.json ~{out_prefix}.f8inversion.json
+    mv "out/~{out_prefix}.f8inversion.vcf" "~{out_prefix}.f8inversion.vcf"
+    mv "out/~{out_prefix}.f8inversion.json" "~{out_prefix}.f8inversion.json"
   >>>
 
   output {
