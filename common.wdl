@@ -97,9 +97,9 @@ task pbmm2_align_hifi {
   }
 
   parameter_meta {
-    sample_name: {
-      help: "Name of the sample being processed",
-      label: "Sample name"
+    sample_id: {
+      help: "Identifier of the sample being processed",
+      label: "Sample ID"
     }
     hifi_reads: {
       help: "Set of HiFi reads for the sample",
@@ -148,7 +148,7 @@ task pbmm2_align_hifi {
   }
 
   input {
-    String sample_name
+    String sample_id
     Array[File] hifi_reads
     Array[File] fail_reads
 
@@ -157,7 +157,7 @@ task pbmm2_align_hifi {
     Int threads = 64
     Int mem_gb  = 64
 
-    String out_prefix = "~{sample_name}.mapped"
+    String out_prefix = "~{sample_id}.mapped"
 
     String log_level = "DEBUG"
 
@@ -171,7 +171,7 @@ task pbmm2_align_hifi {
 
     cat ~{write_lines(hifi_reads)} \
       ~{write_lines(fail_reads)} \
-    > "~{sample_name}.reads.fofn"
+    > "~{sample_id}.reads.fofn"
 
     pbmm2 \
       align \
@@ -182,10 +182,10 @@ task pbmm2_align_hifi {
       --sort \
       --preset HiFi \
       --report-json mapping_stats.report.json \
-      --sample "~{sample_name}" \
+      --sample "~{sample_id}" \
       --unmapped \
       ~{ref_fasta} \
-      "~{sample_name}.reads.fofn" \
+      "~{sample_id}.reads.fofn" \
       "~{out_prefix}.bam"
 
     pbindex --num-threads ~{threads} "~{out_prefix}.bam"
@@ -221,9 +221,9 @@ task tar_outputs {
  }
 
   parameter_meta {
-    sample_name: {
-      help: "Name of the sample being processed",
-      label: "Sample name"
+    sample_id: {
+      help: "Identifier of the sample being processed",
+      label: "Sample ID"
     }
     mapped_bam: {
       help: "Input aligned BAM file",
@@ -276,7 +276,7 @@ task tar_outputs {
   }
 
   input {
-    String sample_name
+    String sample_id
     File mapped_bam
     File mapped_bam_bai
     File trgt_vcf
@@ -296,7 +296,7 @@ task tar_outputs {
   }
 
   Int disk_size = ceil(size(mapped_bam, "GB") + size(trgt_spanning_bam, "GB") + size(paraphase_bam, "GB") + 5)
-  String output_tarball = "~{sample_name}.tar"
+  String output_tarball = "~{sample_id}.tar"
 
    command <<<
      set -e

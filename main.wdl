@@ -65,9 +65,9 @@ workflow ptcp {
       label: "Log level"
     }
     # Output parameters
-    sample_names: {
-      help: "Array of processed sample names",
-      label: "Sample names"
+    sample_ids: {
+      help: "Array of processed sample identifiers",
+      label: "Sample IDs"
     }
     mapped_bam: {
       help: "Array of aligned BAM files",
@@ -189,7 +189,7 @@ workflow ptcp {
 
     call Common.pbmm2_align_hifi {
       input:
-        sample_name = sample_id,
+        sample_id = sample_id,
         hifi_reads = sample.hifi_reads,
         fail_reads = sample.fail_reads,
         ref_fasta = ref_fasta,
@@ -200,7 +200,7 @@ workflow ptcp {
 
     call Trgt.trgt {
       input:
-        sample_name      = sample_id,
+        sample_id      = sample_id,
         sex              = sample.sex,
         mapped_bam       = pbmm2_align_hifi.mapped_bam,
         mapped_bam_bai   = pbmm2_align_hifi.mapped_bam_bai,
@@ -212,7 +212,7 @@ workflow ptcp {
 
     call Paraphase.paraphase {
       input:
-        sample_name                = sample_id,
+        sample_id                = sample_id,
         sex                        = sample.sex,
         mapped_bam                 = pbmm2_align_hifi.mapped_bam,
         mapped_bam_bai             = pbmm2_align_hifi.mapped_bam_bai,
@@ -226,7 +226,7 @@ workflow ptcp {
 
     call Sawfish.sawfish {
       input:
-        sample_name      = sample_id,
+        sample_id      = sample_id,
         mapped_bam       = pbmm2_align_hifi.mapped_bam,
         mapped_bam_bai   = pbmm2_align_hifi.mapped_bam_bai,
         ref_fasta        = ref_fasta,
@@ -237,7 +237,7 @@ workflow ptcp {
 
     call Common.tar_outputs {
       input:
-        sample_name           = sample_id,
+        sample_id           = sample_id,
         mapped_bam            = pbmm2_align_hifi.mapped_bam,
         mapped_bam_bai        = pbmm2_align_hifi.mapped_bam_bai,
         trgt_vcf              = trgt.unzipped_vcf,

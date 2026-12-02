@@ -10,9 +10,9 @@ workflow trgt {
   }
 
   parameter_meta {
-    sample_name: {
-      help: "Name of the sample being processed",
-      label: "Sample name"
+    sample_id: {
+      help: "Identifier of the sample being processed",
+      label: "Sample ID"
     }
     sex: {
       help: "Biological sex of the sample",
@@ -78,7 +78,7 @@ workflow trgt {
   }
 
   input {
-    String sample_name
+    String sample_id
     String sex
     File mapped_bam
     File mapped_bam_bai
@@ -93,7 +93,7 @@ workflow trgt {
 
   call get_reads_overlapping_repeats {
     input:
-      sample_name      = sample_name,
+      sample_id        = sample_id,
       mapped_bam       = mapped_bam,
       mapped_bam_bai   = mapped_bam_bai,
       trgt_bed         = trgt_bed,
@@ -102,7 +102,7 @@ workflow trgt {
 
   call trgt_genotype {
     input:
-      sample_name      = sample_name,
+      sample_id        = sample_id,
       sex              = sex,
       mapped_bam       = mapped_bam,
       mapped_bam_bai   = mapped_bam_bai,
@@ -114,7 +114,7 @@ workflow trgt {
 
   call trgt_plot as trgt_plot_motifs_allele {
     input:
-      sample_name      = sample_name,
+      sample_id        = sample_id,
       vcf              = trgt_genotype.unzipped_vcf,
       spanning_bam     = trgt_genotype.spanning_bam,
       spanning_bam_bai = trgt_genotype.spanning_bam_bai,
@@ -128,7 +128,7 @@ workflow trgt {
 
   call trgt_plot as trgt_plot_meth_allele {
     input:
-      sample_name      = sample_name,
+      sample_id        = sample_id,
       vcf              = trgt_genotype.unzipped_vcf,
       spanning_bam     = trgt_genotype.spanning_bam,
       spanning_bam_bai = trgt_genotype.spanning_bam_bai,
@@ -142,7 +142,7 @@ workflow trgt {
 
   call trgt_plot as trgt_plot_motifs_waterfall {
     input:
-      sample_name      = sample_name,
+      sample_id        = sample_id,
       vcf              = trgt_genotype.unzipped_vcf,
       spanning_bam     = trgt_genotype.spanning_bam,
       spanning_bam_bai = trgt_genotype.spanning_bam_bai,
@@ -156,7 +156,7 @@ workflow trgt {
 
   call trgt_plot as trgt_plot_meth_waterfall {
     input:
-      sample_name      = sample_name,
+      sample_id        = sample_id,
       vcf              = trgt_genotype.unzipped_vcf,
       spanning_bam     = trgt_genotype.spanning_bam,
       spanning_bam_bai = trgt_genotype.spanning_bam_bai,
@@ -191,9 +191,9 @@ task get_reads_overlapping_repeats {
   }
 
   parameter_meta {
-    sample_name: {
-      help: "Name of the sample being processed",
-      label: "Sample name"
+    sample_id: {
+      help: "Identifier of the sample being processed",
+      label: "Sample ID"
     }
     mapped_bam: {
       help: "Input BAM file containing aligned reads",
@@ -222,7 +222,7 @@ task get_reads_overlapping_repeats {
   }
 
   input {
-    String sample_name
+    String sample_id
     File mapped_bam
     File mapped_bam_bai
 
@@ -236,10 +236,10 @@ task get_reads_overlapping_repeats {
     RuntimeAttributes runtime_attributes
   }
 
-  String output_name = "~{sample_name}.repeats.bam"
+  String output_name = "~{sample_id}.repeats.bam"
   String index_name = "~{output_name}.bai"
   String output_name_with_index = "~{output_name}##idx##~{index_name}"
-  String expanded_bed_name = "~{sample_name}.expanded.bed"
+  String expanded_bed_name = "~{sample_id}.expanded.bed"
 
   Int disk_size = ceil(size(mapped_bam, 'GB') * 2 + 10)
 
@@ -286,9 +286,9 @@ task trgt_genotype {
   }
 
   parameter_meta {
-    sample_name: {
-      help: "Name of the sample being processed",
-      label: "Sample name"
+    sample_id: {
+      help: "Identifier of the sample being processed",
+      label: "Sample ID"
     }
     sex: {
       help: "Biological sex of the sample",
@@ -338,7 +338,7 @@ task trgt_genotype {
   }
 
   input {
-    String sample_name
+    String sample_id
     String? sex
     File mapped_bam
     File mapped_bam_bai
@@ -354,7 +354,7 @@ task trgt_genotype {
     RuntimeAttributes runtime_attributes
   }
 
-  String out_prefix = "~{sample_name}.trgt"
+  String out_prefix = "~{sample_id}.trgt"
   String karyotype = if select_first([sex, "F"]) == "M" then "XY" else "XX"
 
   Int disk_size = ceil((size(mapped_bam, 'GB') + size(ref_fasta, 'GB')) * 2 + 20)
@@ -416,9 +416,9 @@ task trgt_plot {
   }
 
   parameter_meta {
-    sample_name: {
-      help: "Name of the sample being processed",
-      label: "Sample name"
+    sample_id: {
+      help: "Identifier of the sample being processed",
+      label: "Sample ID"
     }
     vcf: {
       help: "Input VCF containing repeat genotypes from TRGT",
@@ -467,7 +467,7 @@ task trgt_plot {
   }
 
   input {
-    String sample_name
+    String sample_id
     File vcf
     File spanning_bam
     File spanning_bam_bai
@@ -488,7 +488,7 @@ task trgt_plot {
 
   String show          = if (methylation) then "meth" else "motifs"
   String plot_type     = if (waterfall) then "waterfall" else "allele"
-  String output_prefix = "~{sample_name}.~{show}_~{plot_type}"
+  String output_prefix = "~{sample_id}.~{show}_~{plot_type}"
 
   Int disk_size = ceil((size(spanning_bam, 'GB') + size(ref_fasta, 'GB')) * 2 + 20)
 

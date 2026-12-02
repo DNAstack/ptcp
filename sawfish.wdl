@@ -10,9 +10,9 @@ workflow sawfish {
   }
 
   parameter_meta {
-    sample_name: {
-      help: "Name of the sample being processed",
-      label: "Sample name"
+    sample_id: {
+      help: "Identifier of the sample being processed",
+      label: "Sample ID"
     }
     mapped_bam: {
       help: "Input BAM file containing aligned reads",
@@ -53,7 +53,7 @@ workflow sawfish {
   }
 
   input {
-    String sample_name
+    String sample_id
     File mapped_bam
     File mapped_bam_bai
     File ref_fasta
@@ -65,7 +65,7 @@ workflow sawfish {
 
   call run_sawfish {
     input:
-      sample_name = sample_name,
+      sample_id = sample_id,
       mapped_bam = mapped_bam,
       mapped_bam_bai = mapped_bam_bai,
       ref_fasta = ref_fasta,
@@ -90,9 +90,9 @@ task run_sawfish {
   }
 
   parameter_meta {
-    sample_name: {
-      help: "Name of the sample being processed",
-      label: "Sample name"
+    sample_id: {
+      help: "Identifier of the sample being processed",
+      label: "Sample ID"
     }
     mapped_bam: {
       help: "Input BAM file containing aligned reads",
@@ -137,7 +137,7 @@ task run_sawfish {
   }
 
   input {
-    String sample_name
+    String sample_id
     File mapped_bam
     File mapped_bam_bai
     File ref_fasta
@@ -150,9 +150,9 @@ task run_sawfish {
     RuntimeAttributes runtime_attributes
   }
 
-  String discover_dirname = "~{sample_name}_sawfish_discover"
-  String call_dirname = "~{sample_name}_sawfish"
-  String minimap2_bam_filename = "~{sample_name}.minimap2.bam"
+  String discover_dirname = "~{sample_id}_sawfish_discover"
+  String call_dirname = "~{sample_id}_sawfish"
+  String minimap2_bam_filename = "~{sample_id}.minimap2.bam"
 
   Int disk_size = ceil((size(mapped_bam, 'GB') + size(ref_fasta, 'GB')) * 3 + 20)
 
@@ -188,13 +188,13 @@ task run_sawfish {
       --sample ~{discover_dirname} \
       --output-dir ~{call_dirname}
 
-    mv ~{call_dirname}/genotyped.sv.vcf.gz ~{call_dirname}/~{sample_name}.sv.vcf.gz
-    mv ~{call_dirname}/genotyped.sv.vcf.gz.tbi ~{call_dirname}/~{sample_name}.sv.vcf.gz.tbi
+    mv ~{call_dirname}/genotyped.sv.vcf.gz ~{call_dirname}/~{sample_id}.sv.vcf.gz
+    mv ~{call_dirname}/genotyped.sv.vcf.gz.tbi ~{call_dirname}/~{sample_id}.sv.vcf.gz.tbi
   >>>
 
   output {
-    File vcf = "~{call_dirname}/~{sample_name}.sv.vcf.gz"
-    File vcf_tbi = "~{call_dirname}/~{sample_name}.sv.vcf.gz.tbi"
+    File vcf = "~{call_dirname}/~{sample_id}.sv.vcf.gz"
+    File vcf_tbi = "~{call_dirname}/~{sample_id}.sv.vcf.gz.tbi"
     File minimap2_bam = "~{minimap2_bam_filename}"
     File minimap2_bam_bai = "~{minimap2_bam_filename}.bai"
   }

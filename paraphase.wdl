@@ -10,9 +10,9 @@ workflow paraphase {
   }
 
   parameter_meta {
-    sample_name: {
-      help: "Name of the sample being processed",
-      label: "Sample name"
+    sample_id: {
+      help: "Identifier of the sample being processed",
+      label: "Sample ID"
     }
     sex: {
       help: "Biological sex of the sample",
@@ -79,7 +79,7 @@ workflow paraphase {
   }
 
   input {
-    String sample_name
+    String sample_id
     String sex
     File mapped_bam
     File mapped_bam_bai
@@ -94,7 +94,7 @@ workflow paraphase {
 
   call run_paraphase {
     input:
-      sample_name               = sample_name,
+      sample_id                 = sample_id,
       mapped_bam                = mapped_bam,
       mapped_bam_bai            = mapped_bam_bai,
       ref_fasta                 = ref_fasta,
@@ -110,7 +110,7 @@ workflow paraphase {
       sex                       = sex,
       paraphase_bam             = run_paraphase.paraphase_bam,
       paraphase_bam_bai         = run_paraphase.paraphase_bam_bai,
-      out_prefix                = "~{sample_name}",
+      out_prefix                = sample_id,
       genome_version            = genome_version,
       runtime_attributes        = runtime_attributes
   }
@@ -134,9 +134,9 @@ task run_paraphase {
   }
 
   parameter_meta {
-    sample_name: {
-      help: "Name of the sample being processed",
-      label: "Sample name"
+    sample_id: {
+      help: "Identifier of the sample being processed",
+      label: "Sample ID"
     }
     mapped_bam: {
       help: "Input BAM file containing aligned reads",
@@ -177,7 +177,7 @@ task run_paraphase {
   }
 
   input {
-    String sample_name
+    String sample_id
     File mapped_bam
     File mapped_bam_bai
     File ref_fasta
@@ -192,7 +192,7 @@ task run_paraphase {
     RuntimeAttributes runtime_attributes
   }
 
-  String out_dir = "~{sample_name}_paraphase"
+  String out_dir = "~{sample_id}_paraphase"
 
   Int disk_size = ceil((size(mapped_bam, 'GB') + size(ref_fasta, 'GB')) * 2 + 20)
 
@@ -210,21 +210,21 @@ task run_paraphase {
       --targeted
 
     ~{if defined(annotation_vcf) then
-      "havanno --variant-vcf " + annotation_vcf + " --paraphase-dir " + out_dir + " > " + sample_name + ".havanno.json"
+      "havanno --variant-vcf " + annotation_vcf + " --paraphase-dir " + out_dir + " > " + sample_id + ".havanno.json"
       else ""}
 
     # tarball the VCFs if they exist
-    if ls "~{out_dir}/~{sample_name}_paraphase_vcfs/*.vcf" &> /dev/null; then
-      tar --gzip --create --verbose --file "~{sample_name}.paraphase_vcfs.tar.gz" "~{sample_name}_paraphase_vcfs/*.vcf"
+    if ls "~{out_dir}/~{sample_id}_paraphase_vcfs/*.vcf" &> /dev/null; then
+      tar --gzip --create --verbose --file "~{sample_id}.paraphase_vcfs.tar.gz" "~{sample_id}_paraphase_vcfs/*.vcf"
     fi
   >>>
 
   output {
-    File paraphase_bam         = "~{out_dir}/~{sample_name}.paraphase.bam"
-    File paraphase_bam_bai     = "~{out_dir}/~{sample_name}.paraphase.bam.bai"
-    File paraphase_json        = "~{out_dir}/~{sample_name}.paraphase.json"
-    File? vcfs_tar             = "~{sample_name}.paraphase_vcfs.tar.gz"
-    File? havanno_json         = "~{sample_name}.havanno.json"
+    File paraphase_bam         = "~{out_dir}/~{sample_id}.paraphase.bam"
+    File paraphase_bam_bai     = "~{out_dir}/~{sample_id}.paraphase.bam.bai"
+    File paraphase_json        = "~{out_dir}/~{sample_id}.paraphase.json"
+    File? vcfs_tar             = "~{sample_id}.paraphase_vcfs.tar.gz"
+    File? havanno_json         = "~{sample_id}.havanno.json"
   }
 
   runtime {
