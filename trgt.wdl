@@ -496,16 +496,19 @@ task trgt_plot {
   command <<<
     set -euo pipefail
 
-    bcftools query -f '%INFO/TRID\n' "~{vcf}" | while read -r i; do
+    # trgt plot exits non-zero for loci with no spanning reads, which TRGT
+    # writes as a fully missing GT ("." or "./."), so only plot loci with at
+    # least one called allele.
+    bcftools query -i 'GT~"[0-9]"' -f '%INFO/TRID\n' "~{vcf}" | while read -r i; do
       trgt plot \
-        --repeat-id "$i" \
+        --repeat-id "${i}" \
         --genome "~{ref_fasta}" \
         --repeats "~{trgt_bed}" \
         --spanning-reads "~{spanning_bam}" \
         --vcf "~{vcf}" \
         --show "~{show}" \
         --plot-type "~{plot_type}" \
-        --image "~{output_prefix}.$(printf '%s' "$i").trgt_plot.svg"
+        --image "~{output_prefix}.$(printf '%s' "${i}").trgt_plot.svg"
     done;
     python3 -m zipfile -c "~{output_prefix}.trgt_plots.zip" ./*.trgt_plot.svg
   >>>
