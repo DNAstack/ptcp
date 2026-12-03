@@ -1,11 +1,11 @@
 version 1.0
 
-import "./ptcp_structs.wdl"
-import "./wdl-common/wdl/structs.wdl"
-import "./common.wdl" as Common
-import "./trgt.wdl" as Trgt
-import "./paraphase.wdl" as Paraphase
-import "./sawfish.wdl" as Sawfish
+import "ptcp_structs.wdl"
+import "wdl-common/wdl/structs.wdl"
+import "common.wdl" as Common
+import "trgt.wdl" as Trgt
+import "paraphase.wdl" as Paraphase
+import "sawfish.wdl" as Sawfish
 
 workflow ptcp {
   meta {

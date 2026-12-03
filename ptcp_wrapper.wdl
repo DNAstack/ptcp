@@ -1,10 +1,10 @@
 version 1.0
 
-import "./wdl-common/wdl/structs.wdl"
-import "./ptcp_structs.wdl"
-import "./wdl-common/wdl/workflows/backend_configuration/backend_configuration.wdl" as BackendConfiguration
-import "./main.wdl" as PTCP
-import "./wdl-common/wdl/tasks/organize_outputs.wdl" as OrganizeOutputs
+import "wdl-common/wdl/structs.wdl"
+import "ptcp_structs.wdl"
+import "wdl-common/wdl/workflows/backend_configuration/backend_configuration.wdl" as BackendConfiguration
+import "main.wdl" as PTCP
+import "wdl-common/wdl/tasks/organize_outputs.wdl" as OrganizeOutputs
 
 workflow ptcp_wrapper {
   input {
