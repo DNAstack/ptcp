@@ -165,7 +165,7 @@ task pbmm2_align_hifi {
     RuntimeAttributes runtime_attributes
   }
 
-  Int disk_size = ceil(size([hifi_reads, fail_reads, ref_fasta], 'GB') * 3 + 20)
+  Int disk_size = ceil(size(flatten([hifi_reads, fail_reads, [ref_fasta]]), 'GB') * 3 + 20)
 
   command <<<
     set -vex
