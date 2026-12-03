@@ -7,7 +7,7 @@
   "ptcp_wrapper.trgt_bed": "${REFERENCE_BASE}/ptcp/trgt/STRchive-disease-loci.hg38.TRGT.strchive-v2.29.0.ptcp-3.2.1-FXS_FMR1_AGG.bed",
   "ptcp_wrapper.paraphase_config_yaml": "${REFERENCE_BASE}/ptcp/paraphase/paraphase_config.GRCh38.ptcp_3.2.1.yaml",
   "ptcp_wrapper.paraphase_annotation_vcf": "${REFERENCE_BASE}/ptcp/paraphase/variant_list.GRCh38.ptcp_3.2.1.vcf",
-  "ptcp_wrapper.genome_version": "GRCh38",
+  "ptcp_wrapper.genome_version": "38",
   "ptcp_wrapper.ptcp_qc_bed": "${REFERENCE_BASE}/ptcp/qc/ptcp-qc.GRCh38.ptcp-3.2.1.bed",
   "ptcp_wrapper.backend": "${WORKFLOW_BACKEND}",
   "ptcp_wrapper.zones": "${ZONES}",
