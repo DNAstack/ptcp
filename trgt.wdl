@@ -373,23 +373,23 @@ task trgt_genotype {
 
     bcftools sort \
       --output-type z \
-      --output "~{out_prefix}.trgt.sorted.vcf.gz" \
+      --output "~{out_prefix}.sorted.vcf.gz" \
       "~{out_prefix}.vcf.gz"
 
     bcftools index \
       ~{if threads > 1 then "--threads " + (threads - 1) else ""} \
       --tbi \
-      "~{out_prefix}.trgt.sorted.vcf.gz"
+      "~{out_prefix}.sorted.vcf.gz"
 
-    gunzip -c "~{out_prefix}.trgt.sorted.vcf.gz" > "~{out_prefix}.vcf"
+    gunzip -c "~{out_prefix}.sorted.vcf.gz" > "~{out_prefix}.vcf"
     samtools sort -o ~{out_prefix}.sorted.spanning.bam ~{out_prefix}.spanning.bam
     samtools index ~{out_prefix}.sorted.spanning.bam
   >>>
 
   output {
     File unzipped_vcf              = "~{out_prefix}.vcf"
-    File vcf = "~{out_prefix}.trgt.sorted.vcf.gz"
-    File vcf_index = "~{out_prefix}.trgt.sorted.vcf.gz.tbi"
+    File vcf = "~{out_prefix}.sorted.vcf.gz"
+    File vcf_index = "~{out_prefix}.sorted.vcf.gz.tbi"
     File spanning_bam     = "~{out_prefix}.sorted.spanning.bam"
     File spanning_bam_bai = "~{out_prefix}.sorted.spanning.bam.bai"
   }
