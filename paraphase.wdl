@@ -215,7 +215,10 @@ task run_paraphase {
 
     # tarball the VCFs if they exist
     if ls "~{out_dir}/~{sample_id}_paraphase_vcfs/"*.vcf &> /dev/null; then
-      tar --gzip --create --verbose --file "~{sample_id}.paraphase_vcfs.tar.gz" "~{sample_id}_paraphase_vcfs/*.vcf"
+      tar --gzip --create --verbose \
+        --file "~{sample_id}.paraphase_vcfs.tar.gz" \
+        --directory "~{out_dir}" \
+        "~{sample_id}_paraphase_vcfs"
     fi
   >>>
 
