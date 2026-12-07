@@ -104,7 +104,7 @@ workflow ptcp_wrapper {
     "reads_overlapping_repeats": output_reads_overlapping_repeats,
     "paraphase_bam": output_paraphase_bam,
     "paraphase_json": output_paraphase_json,
-    "paraphase_vcf": output_paraphase_vcfs,
+    "paraphase_vcfs": output_paraphase_vcfs,
     "havanno_json": output_havanno_json,
     "f8_vcf": output_f8_vcf,
     "f8_json": output_f8_json,
@@ -189,6 +189,7 @@ workflow ptcp_wrapper {
     Array[File] reads_overlapping_repeats = data_outputs["reads_overlapping_repeats"] # !FileCoercion
     Array[File] reads_overlapping_repeats_bai = index_outputs["reads_overlapping_repeats"] # !FileCoercion
 
+    # Paraphase
     Array[File] paraphase_bam = data_outputs["paraphase_bam"] # !FileCoercion
     Array[File] paraphase_bam_bai = index_outputs["paraphase_bam"] # !FileCoercion
     Array[File] paraphase_json = data_outputs["paraphase_json"] # !FileCoercion
@@ -197,9 +198,11 @@ workflow ptcp_wrapper {
     Array[File] f8_vcf = data_outputs["f8_vcf"] # !FileCoercion
     Array[File] f8_json = data_outputs["f8_json"] # !FileCoercion
 
+    # QC
     Array[File] ptcp_qc_reports = data_outputs["ptcp_qc_reports"] # !FileCoercion
     Array[File] ptcp_qc_csv_reports = data_outputs["ptcp_qc_csv_reports"] # !FileCoercion
 
+    # Sawfish
     Array[File] sawfish_vcf = data_outputs["sawfish_vcf"] # !FileCoercion
     Array[File] sawfish_vcf_tbi = index_outputs["sawfish_vcf"] # !FileCoercion
     Array[File] sawfish_minimap2_bam = data_outputs["sawfish_minimap2_bam"] # !FileCoercion
