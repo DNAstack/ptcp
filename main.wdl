@@ -1,9 +1,11 @@
 version 1.0
 
-import "./common.wdl" as Common
-import "./trgt.wdl" as Trgt
-import "./paraphase.wdl" as Paraphase
-import "./sawfish.wdl" as Sawfish
+import "ptcp_structs.wdl"
+import "wdl-common/wdl/structs.wdl"
+import "common.wdl" as Common
+import "trgt.wdl" as Trgt
+import "paraphase.wdl" as Paraphase
+import "sawfish.wdl" as Sawfish
 
 workflow ptcp {
   meta {
@@ -63,9 +65,9 @@ workflow ptcp {
       label: "Log level"
     }
     # Output parameters
-    sample_names: {
-      help: "Array of processed sample names",
-      label: "Sample names"
+    sample_ids: {
+      help: "Array of processed sample identifiers",
+      label: "Sample IDs"
     }
     mapped_bam: {
       help: "Array of aligned BAM files",
@@ -162,9 +164,7 @@ workflow ptcp {
   }
 
   input {
-    File sample_sheet
-    Array[File] hifi_reads
-    Array[File]? fail_reads
+    Array[Sample] samples
 
     File ref_fasta
     File ref_index
@@ -180,49 +180,40 @@ workflow ptcp {
     File? pt_linear_regression
 
     String log_level        = "INFO"
-    String docker_smrttools = "quay.io/pacbio/ptcp:3.2"
+
+    RuntimeAttributes runtime_attributes
   }
 
-  call Common.collect_inputs {
-    input:
-      sample_sheet     = sample_sheet,
-      hifi_reads       = hifi_reads,
-      fail_reads       = fail_reads,
-      docker_smrttools = docker_smrttools
-  }
+  scatter (sample in samples) {
+    String sample_id = sample.sample_id
 
-  scatter (i_chunk in range(length(collect_inputs.chunks))) {
-    File   chunk_bam        = collect_inputs.chunks[i_chunk]
-    String sample_name      = collect_inputs.sample_names[i_chunk]
-    String sample_sex       = collect_inputs.sample_sexes[i_chunk]
-
-    File unmapped_bam = chunk_bam
     call Common.pbmm2_align_hifi {
       input:
-        sample_name      = sample_name,
-        unmapped_bam     = unmapped_bam,
-        ref_fasta        = ref_fasta,
-        out_prefix       = "~{sample_name}.mapped",
-        log_level        = log_level,
-        docker_smrttools = docker_smrttools
+        sample_id = sample_id,
+        hifi_reads = sample.hifi_reads,
+        fail_reads = sample.fail_reads,
+        ref_fasta = ref_fasta,
+        out_prefix = "~{sample_id}.mapped",
+        log_level = log_level,
+        runtime_attributes = runtime_attributes
     }
 
     call Trgt.trgt {
       input:
-        sample_name      = sample_name,
-        sex              = sample_sex,
+        sample_id      = sample_id,
+        sex              = sample.sex,
         mapped_bam       = pbmm2_align_hifi.mapped_bam,
         mapped_bam_bai   = pbmm2_align_hifi.mapped_bam_bai,
         ref_fasta        = ref_fasta,
         ref_index        = ref_index,
         trgt_bed         = trgt_bed,
-        docker_smrttools = docker_smrttools
+        runtime_attributes = runtime_attributes
     }
 
     call Paraphase.paraphase {
       input:
-        sample_name                = sample_name,
-        sex                        = sample_sex,
+        sample_id                = sample_id,
+        sex                        = sample.sex,
         mapped_bam                 = pbmm2_align_hifi.mapped_bam,
         mapped_bam_bai             = pbmm2_align_hifi.mapped_bam_bai,
         ref_fasta                  = ref_fasta,
@@ -230,26 +221,26 @@ workflow ptcp {
         config_file                = paraphase_config_yaml,
         genome_version             = genome_version,
         annotation_vcf             = paraphase_annotation_vcf,
-        docker_smrttools           = docker_smrttools
+        runtime_attributes = runtime_attributes
     }
 
     call Sawfish.sawfish {
       input:
-        sample_name      = sample_name,
+        sample_id      = sample_id,
         mapped_bam       = pbmm2_align_hifi.mapped_bam,
         mapped_bam_bai   = pbmm2_align_hifi.mapped_bam_bai,
         ref_fasta        = ref_fasta,
         ref_index        = ref_index,
         genome_version   = genome_version,
-        docker_smrttools = docker_smrttools
+        runtime_attributes = runtime_attributes
     }
 
     call Common.tar_outputs {
       input:
-        sample_name           = sample_name,
+        sample_id           = sample_id,
         mapped_bam            = pbmm2_align_hifi.mapped_bam,
         mapped_bam_bai        = pbmm2_align_hifi.mapped_bam_bai,
-        trgt_vcf              = trgt.vcf,
+        trgt_vcf              = trgt.unzipped_vcf,
         trgt_spanning_bam     = trgt.spanning_bam,
         trgt_spanning_bam_bai = trgt.spanning_bam_bai,
         paraphase_json        = paraphase.paraphase_json,
@@ -258,7 +249,7 @@ workflow ptcp {
         f8_json               = paraphase.f8_json,
         sawfish_vcf           = sawfish.vcf,
         sawfish_vcf_tbi       = sawfish.vcf_tbi,
-        docker_smrttools      = docker_smrttools
+        runtime_attributes = runtime_attributes
     }
   }
 
@@ -267,17 +258,18 @@ workflow ptcp {
         tarballs             = tar_outputs.sample_tarball,
         qc_bed               = ptcp_qc_bed,
         pt_linear_regression = pt_linear_regression,
-        docker_smrttools     = docker_smrttools
+        runtime_attributes = runtime_attributes
   }
-  
+
 
   output {
-    Array[String] sample_names                      = collect_inputs.sample_names
+    Array[String] sample_ids = sample_id
 
     Array[File] mapped_bam                          = pbmm2_align_hifi.mapped_bam
     Array[File] mapped_bam_bai                      = pbmm2_align_hifi.mapped_bam_bai
 
-    Array[File] trgt_vcf                            = trgt.vcf
+    Array[File] trgt_vcf                            = trgt.trgt_vcf
+    Array[File] trgt_vcf_index                      = trgt.trgt_vcf_index
     Array[File] trgt_spanning_bam                   = trgt.spanning_bam
     Array[File] trgt_spanning_bam_bai               = trgt.spanning_bam_bai
     Array[File] images_motifs_allele                = trgt.images_motifs_allele
@@ -290,7 +282,7 @@ workflow ptcp {
     Array[File] paraphase_bam                       = paraphase.paraphase_bam
     Array[File] paraphase_bam_bai                   = paraphase.paraphase_bam_bai
     Array[File] paraphase_json                      = paraphase.paraphase_json
-    Array[Array[File]] paraphase_vcfs               = paraphase.paraphase_vcfs
+    Array[File?] paraphase_vcfs                     = paraphase.paraphase_vcfs
     Array[File?] havanno_json                       = paraphase.havanno_json
     Array[File] f8_vcf                              = paraphase.f8_vcf
     Array[File] f8_json                             = paraphase.f8_json

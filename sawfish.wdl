@@ -1,5 +1,7 @@
 version 1.0
 
+import "wdl-common/wdl/structs.wdl"
+
 workflow sawfish {
   meta {
     title: "Sawfish workflow"
@@ -8,9 +10,9 @@ workflow sawfish {
   }
 
   parameter_meta {
-    sample_name: {
-      help: "Name of the sample being processed",
-      label: "Sample name"
+    sample_id: {
+      help: "Identifier of the sample being processed",
+      label: "Sample ID"
     }
     mapped_bam: {
       help: "Input BAM file containing aligned reads",
@@ -51,24 +53,25 @@ workflow sawfish {
   }
 
   input {
-    String sample_name
+    String sample_id
     File mapped_bam
     File mapped_bam_bai
     File ref_fasta
     File ref_index
     String genome_version
-    String docker_smrttools
+
+    RuntimeAttributes runtime_attributes
   }
 
   call run_sawfish {
     input:
-      sample_name = sample_name,
+      sample_id = sample_id,
       mapped_bam = mapped_bam,
       mapped_bam_bai = mapped_bam_bai,
       ref_fasta = ref_fasta,
       ref_index = ref_index,
       genome_version = genome_version,
-      docker_smrttools = docker_smrttools
+      runtime_attributes = runtime_attributes
   }
 
   output {
@@ -87,9 +90,9 @@ task run_sawfish {
   }
 
   parameter_meta {
-    sample_name: {
-      help: "Name of the sample being processed",
-      label: "Sample name"
+    sample_id: {
+      help: "Identifier of the sample being processed",
+      label: "Sample ID"
     }
     mapped_bam: {
       help: "Input BAM file containing aligned reads",
@@ -134,7 +137,7 @@ task run_sawfish {
   }
 
   input {
-    String sample_name
+    String sample_id
     File mapped_bam
     File mapped_bam_bai
     File ref_fasta
@@ -144,12 +147,12 @@ task run_sawfish {
     Int threads = 16
     Int mem_gb = 32
 
-    String docker_smrttools
+    RuntimeAttributes runtime_attributes
   }
 
-  String discover_dirname = "~{sample_name}_sawfish_discover"
-  String call_dirname = "~{sample_name}_sawfish"
-  String minimap2_bam_filename = "~{sample_name}.minimap2.bam"
+  String discover_dirname = "~{sample_id}_sawfish_discover"
+  String call_dirname = "~{sample_id}_sawfish"
+  String minimap2_bam_filename = "~{sample_id}.minimap2.bam"
 
   Int disk_size = ceil((size(mapped_bam, 'GB') + size(ref_fasta, 'GB')) * 3 + 20)
 
@@ -165,42 +168,47 @@ task run_sawfish {
       HBA_REGION="chr16:126123-209491"
     fi
 
-    samtools view -h -e "[rq]>=0.99" -T ~{ref_fasta} ~{mapped_bam} ${HBA_REGION} | \
+    samtools view -h -e "[rq]>=0.99" -T "~{ref_fasta}" "~{mapped_bam}" "${HBA_REGION}" | \
     samtools fastq -T MM,ML - | \
-    minimap2 -a -y -x map-hifi -Y -E 1,0 ~{ref_fasta} - | \
+    minimap2 -a -y -x map-hifi -Y -E 1,0 "~{ref_fasta}" - | \
     samtools view -b -h | \
-    samtools sort > ~{minimap2_bam_filename}
+    samtools sort > "~{minimap2_bam_filename}"
 
-    samtools index ~{minimap2_bam_filename}
+    samtools index "~{minimap2_bam_filename}"
 
     sawfish discover \
       --disable-cnv \
-      --threads ~{threads} \
-      --ref ~{ref_fasta} \
-      --bam ~{minimap2_bam_filename} \
-      --output-dir ~{discover_dirname}
+      --threads "~{threads}" \
+      --ref "~{ref_fasta}" \
+      --bam "~{minimap2_bam_filename}" \
+      --output-dir "~{discover_dirname}"
 
     sawfish joint-call \
-      --threads ~{threads} \
-      --sample ~{discover_dirname} \
-      --output-dir ~{call_dirname}
+      --threads "~{threads}" \
+      --sample "~{discover_dirname}" \
+      --output-dir "~{call_dirname}"
 
-    mv ~{call_dirname}/genotyped.sv.vcf.gz ~{call_dirname}/~{sample_name}.sv.vcf.gz
-    mv ~{call_dirname}/genotyped.sv.vcf.gz.tbi ~{call_dirname}/~{sample_name}.sv.vcf.gz.tbi
+    mv "~{call_dirname}/genotyped.sv.vcf.gz" "~{call_dirname}/~{sample_id}.sv.vcf.gz"
+    mv "~{call_dirname}/genotyped.sv.vcf.gz.tbi" "~{call_dirname}/~{sample_id}.sv.vcf.gz.tbi"
   >>>
 
   output {
-    File vcf = "~{call_dirname}/~{sample_name}.sv.vcf.gz"
-    File vcf_tbi = "~{call_dirname}/~{sample_name}.sv.vcf.gz.tbi"
+    File vcf = "~{call_dirname}/~{sample_id}.sv.vcf.gz"
+    File vcf_tbi = "~{call_dirname}/~{sample_id}.sv.vcf.gz.tbi"
     File minimap2_bam = "~{minimap2_bam_filename}"
     File minimap2_bam_bai = "~{minimap2_bam_filename}.bai"
   }
 
   runtime {
-    docker: docker_smrttools
+    docker: "~{runtime_attributes.container_registry}/ptcp:3.2"
     cpu: threads
-    memory: "~{mem_gb} GB"
+    memory: "~{mem_gb}  GB"
     disk: disk_size + " GB"
     disks: "local-disk " + disk_size + " SSD"
+    preemptible: runtime_attributes.preemptible_tries
+    maxRetries: runtime_attributes.max_retries
+    awsBatchRetryAttempts: runtime_attributes.max_retries  # !UnknownRuntimeKey
+    zones: runtime_attributes.zones
+    cpuPlatform: runtime_attributes.cpu_platform
   }
 }

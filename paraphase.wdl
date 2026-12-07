@@ -1,5 +1,7 @@
 version 1.0
 
+import "wdl-common/wdl/structs.wdl"
+
 workflow paraphase {
   meta {
     title: "Paraphase workflow"
@@ -8,9 +10,9 @@ workflow paraphase {
   }
 
   parameter_meta {
-    sample_name: {
-      help: "Name of the sample being processed",
-      label: "Sample name"
+    sample_id: {
+      help: "Identifier of the sample being processed",
+      label: "Sample ID"
     }
     sex: {
       help: "Biological sex of the sample",
@@ -77,7 +79,7 @@ workflow paraphase {
   }
 
   input {
-    String sample_name
+    String sample_id
     String sex
     File mapped_bam
     File mapped_bam_bai
@@ -86,12 +88,13 @@ workflow paraphase {
     File config_file
     String genome_version
     File? annotation_vcf
-    String docker_smrttools
+
+    RuntimeAttributes runtime_attributes
   }
 
   call run_paraphase {
     input:
-      sample_name               = sample_name,
+      sample_id                 = sample_id,
       mapped_bam                = mapped_bam,
       mapped_bam_bai            = mapped_bam_bai,
       ref_fasta                 = ref_fasta,
@@ -99,7 +102,7 @@ workflow paraphase {
       config_file               = config_file,
       genome_version            = genome_version,
       annotation_vcf            = annotation_vcf,
-      docker_smrttools          = docker_smrttools
+      runtime_attributes        = runtime_attributes
   }
 
   call call_f8 {
@@ -107,16 +110,16 @@ workflow paraphase {
       sex                       = sex,
       paraphase_bam             = run_paraphase.paraphase_bam,
       paraphase_bam_bai         = run_paraphase.paraphase_bam_bai,
-      out_prefix                = "~{sample_name}",
+      out_prefix                = sample_id,
       genome_version            = genome_version,
-      docker_smrttools          = docker_smrttools
+      runtime_attributes        = runtime_attributes
   }
 
   output {
     File paraphase_bam          = run_paraphase.paraphase_bam
     File paraphase_bam_bai      = run_paraphase.paraphase_bam_bai
     File paraphase_json         = run_paraphase.paraphase_json
-    Array[File] paraphase_vcfs  = run_paraphase.paraphase_vcfs
+    File? paraphase_vcfs        = run_paraphase.vcfs_tar
     File? havanno_json          = run_paraphase.havanno_json
     File f8_vcf                 = call_f8.vcf
     File f8_json                = call_f8.json
@@ -131,9 +134,9 @@ task run_paraphase {
   }
 
   parameter_meta {
-    sample_name: {
-      help: "Name of the sample being processed",
-      label: "Sample name"
+    sample_id: {
+      help: "Identifier of the sample being processed",
+      label: "Sample ID"
     }
     mapped_bam: {
       help: "Input BAM file containing aligned reads",
@@ -174,7 +177,7 @@ task run_paraphase {
   }
 
   input {
-    String sample_name
+    String sample_id
     File mapped_bam
     File mapped_bam_bai
     File ref_fasta
@@ -186,45 +189,55 @@ task run_paraphase {
     Int threads = 4
     Int mem_gb = 8
 
-    String docker_smrttools
+    RuntimeAttributes runtime_attributes
   }
 
-  String out_dir = "~{sample_name}_paraphase"
+  String out_dir = "~{sample_id}_paraphase"
 
   Int disk_size = ceil((size(mapped_bam, 'GB') + size(ref_fasta, 'GB')) * 2 + 20)
 
   command <<<
-    set -e
+    set -euo pipefail
 
     paraphase \
-      --bam ~{mapped_bam} \
-      --reference ~{ref_fasta} \
-      --out ~{out_dir} \
-      --genome ~{genome_version} \
-      --threads ~{threads} \
-      --config ~{config_file} \
+      --bam "~{mapped_bam}" \
+      --reference "~{ref_fasta}" \
+      --out "~{out_dir}" \
+      --genome "~{genome_version}" \
+      --threads "~{threads}" \
+      --config "~{config_file}" \
       --write-nocalls-in-vcf \
       --targeted
 
     ~{if defined(annotation_vcf) then
-      "havanno --variant-vcf " + annotation_vcf + " --paraphase-dir " + out_dir + " > " + sample_name + ".havanno.json"
+      "havanno --variant-vcf " + annotation_vcf + " --paraphase-dir " + out_dir + " > " + sample_id + ".havanno.json"
       else ""}
+
+    # tarball the VCFs if they exist
+    if ls "~{out_dir}/~{sample_id}_paraphase_vcfs/*.vcf" &> /dev/null; then
+      tar --gzip --create --verbose --file "~{sample_id}.paraphase_vcfs.tar.gz" "~{sample_id}_paraphase_vcfs/*.vcf"
+    fi
   >>>
 
   output {
-    File paraphase_bam         = "~{out_dir}/~{sample_name}.paraphase.bam"
-    File paraphase_bam_bai     = "~{out_dir}/~{sample_name}.paraphase.bam.bai"
-    File paraphase_json        = "~{out_dir}/~{sample_name}.paraphase.json"
-    Array[File] paraphase_vcfs = glob("~{out_dir}/~{sample_name}_paraphase_vcfs/*")
-    File? havanno_json         = "~{sample_name}.havanno.json"
+    File paraphase_bam         = "~{out_dir}/~{sample_id}.paraphase.bam"
+    File paraphase_bam_bai     = "~{out_dir}/~{sample_id}.paraphase.bam.bai"
+    File paraphase_json        = "~{out_dir}/~{sample_id}.paraphase.json"
+    File? vcfs_tar             = "~{sample_id}.paraphase_vcfs.tar.gz"
+    File? havanno_json         = "~{sample_id}.havanno.json"
   }
 
   runtime {
-    docker: docker_smrttools
+    docker: "~{runtime_attributes.container_registry}/ptcp:3.2"
     cpu: threads
-    memory: "~{mem_gb} GB"
+    memory: "~{mem_gb}  GB"
     disk: disk_size + " GB"
     disks: "local-disk " + disk_size + " SSD"
+    preemptible: runtime_attributes.preemptible_tries
+    maxRetries: runtime_attributes.max_retries
+    awsBatchRetryAttempts: runtime_attributes.max_retries  # !UnknownRuntimeKey
+    zones: runtime_attributes.zones
+    cpuPlatform: runtime_attributes.cpu_platform
   }
 }
 
@@ -275,10 +288,10 @@ task call_f8 {
 
     String out_prefix
 
-    String docker_smrttools
-
     Int threads = 1
     Int mem_gb  = 4
+
+    RuntimeAttributes runtime_attributes
   }
 
   String sample_sex = if select_first([sex, "F"]) == "M" then "M" else "F"
@@ -286,18 +299,18 @@ task call_f8 {
   Int disk_size = ceil(size(paraphase_bam, 'GB') * 2 + 10)
 
   command <<<
-    set -e
+    set -euo pipefail
 
     f8_inversion.py \
-      --bam ~{paraphase_bam} \
-      --prefix ~{out_prefix} \
-      --genome ~{genome_version} \
+      --bam "~{paraphase_bam}" \
+      --prefix "~{out_prefix}" \
+      --genome "~{genome_version}" \
       --json \
-      --sex ~{sample_sex} \
+      --sex "~{sample_sex}" \
       --out out/
 
-    mv out/~{out_prefix}.f8inversion.vcf ~{out_prefix}.f8inversion.vcf
-    mv out/~{out_prefix}.f8inversion.json ~{out_prefix}.f8inversion.json
+    mv "out/~{out_prefix}.f8inversion.vcf" "~{out_prefix}.f8inversion.vcf"
+    mv "out/~{out_prefix}.f8inversion.json" "~{out_prefix}.f8inversion.json"
   >>>
 
   output {
@@ -307,10 +320,15 @@ task call_f8 {
 
 
   runtime {
-    docker: docker_smrttools
+    docker: "~{runtime_attributes.container_registry}/ptcp:3.2"
     cpu: threads
-    memory: "~{mem_gb} GB"
+    memory: "~{mem_gb}  GB"
     disk: disk_size + " GB"
     disks: "local-disk " + disk_size + " SSD"
+    preemptible: runtime_attributes.preemptible_tries
+    maxRetries: runtime_attributes.max_retries
+    awsBatchRetryAttempts: runtime_attributes.max_retries  # !UnknownRuntimeKey
+    zones: runtime_attributes.zones
+    cpuPlatform: runtime_attributes.cpu_platform
   }
 }

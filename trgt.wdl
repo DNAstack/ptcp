@@ -1,5 +1,7 @@
 version 1.0
 
+import "wdl-common/wdl/structs.wdl"
+
 workflow trgt {
   meta {
      title: "TRGT workflow"
@@ -8,9 +10,9 @@ workflow trgt {
   }
 
   parameter_meta {
-    sample_name: {
-      help: "Name of the sample being processed",
-      label: "Sample name"
+    sample_id: {
+      help: "Identifier of the sample being processed",
+      label: "Sample ID"
     }
     sex: {
       help: "Biological sex of the sample",
@@ -76,7 +78,7 @@ workflow trgt {
   }
 
   input {
-    String sample_name
+    String sample_id
     String sex
     File mapped_bam
     File mapped_bam_bai
@@ -86,34 +88,34 @@ workflow trgt {
 
     File trgt_bed
 
-    String docker_smrttools
+    RuntimeAttributes runtime_attributes
   }
 
   call get_reads_overlapping_repeats {
     input:
-      sample_name      = sample_name,
+      sample_id        = sample_id,
       mapped_bam       = mapped_bam,
       mapped_bam_bai   = mapped_bam_bai,
       trgt_bed         = trgt_bed,
-      docker_smrttools = docker_smrttools
+      runtime_attributes = runtime_attributes
   }
 
   call trgt_genotype {
     input:
-      sample_name      = sample_name,
+      sample_id        = sample_id,
       sex              = sex,
       mapped_bam       = mapped_bam,
       mapped_bam_bai   = mapped_bam_bai,
       ref_fasta        = ref_fasta,
       ref_index        = ref_index,
       trgt_bed         = trgt_bed,
-      docker_smrttools = docker_smrttools
+      runtime_attributes = runtime_attributes
   }
 
   call trgt_plot as trgt_plot_motifs_allele {
     input:
-      sample_name      = sample_name,
-      vcf              = trgt_genotype.vcf,
+      sample_id        = sample_id,
+      vcf              = trgt_genotype.unzipped_vcf,
       spanning_bam     = trgt_genotype.spanning_bam,
       spanning_bam_bai = trgt_genotype.spanning_bam_bai,
       ref_fasta        = ref_fasta,
@@ -121,13 +123,13 @@ workflow trgt {
       trgt_bed         = trgt_bed,
       methylation      = false,
       waterfall        = false,
-      docker_smrttools = docker_smrttools
+      runtime_attributes = runtime_attributes
   }
 
   call trgt_plot as trgt_plot_meth_allele {
     input:
-      sample_name      = sample_name,
-      vcf              = trgt_genotype.vcf,
+      sample_id        = sample_id,
+      vcf              = trgt_genotype.unzipped_vcf,
       spanning_bam     = trgt_genotype.spanning_bam,
       spanning_bam_bai = trgt_genotype.spanning_bam_bai,
       ref_fasta        = ref_fasta,
@@ -135,13 +137,13 @@ workflow trgt {
       trgt_bed         = trgt_bed,
       methylation      = true,
       waterfall        = false,
-      docker_smrttools = docker_smrttools
+      runtime_attributes = runtime_attributes
   }
 
   call trgt_plot as trgt_plot_motifs_waterfall {
     input:
-      sample_name      = sample_name,
-      vcf              = trgt_genotype.vcf,
+      sample_id        = sample_id,
+      vcf              = trgt_genotype.unzipped_vcf,
       spanning_bam     = trgt_genotype.spanning_bam,
       spanning_bam_bai = trgt_genotype.spanning_bam_bai,
       ref_fasta        = ref_fasta,
@@ -149,13 +151,13 @@ workflow trgt {
       trgt_bed         = trgt_bed,
       methylation      = false,
       waterfall        = true,
-      docker_smrttools = docker_smrttools
+      runtime_attributes = runtime_attributes
   }
 
   call trgt_plot as trgt_plot_meth_waterfall {
     input:
-      sample_name      = sample_name,
-      vcf              = trgt_genotype.vcf,
+      sample_id        = sample_id,
+      vcf              = trgt_genotype.unzipped_vcf,
       spanning_bam     = trgt_genotype.spanning_bam,
       spanning_bam_bai = trgt_genotype.spanning_bam_bai,
       ref_fasta        = ref_fasta,
@@ -163,11 +165,13 @@ workflow trgt {
       trgt_bed         = trgt_bed,
       methylation      = true,
       waterfall        = true,
-      docker_smrttools = docker_smrttools
+      runtime_attributes = runtime_attributes
   }
 
   output {
-    File vcf                             = trgt_genotype.vcf
+    File unzipped_vcf                    = trgt_genotype.unzipped_vcf
+    File trgt_vcf                        = trgt_genotype.vcf
+    File trgt_vcf_index                  = trgt_genotype.vcf_index
     File spanning_bam                    = trgt_genotype.spanning_bam
     File spanning_bam_bai                = trgt_genotype.spanning_bam_bai
     File images_motifs_allele            = trgt_plot_motifs_allele.images
@@ -187,9 +191,9 @@ task get_reads_overlapping_repeats {
   }
 
   parameter_meta {
-    sample_name: {
-      help: "Name of the sample being processed",
-      label: "Sample name"
+    sample_id: {
+      help: "Identifier of the sample being processed",
+      label: "Sample ID"
     }
     mapped_bam: {
       help: "Input BAM file containing aligned reads",
@@ -218,7 +222,7 @@ task get_reads_overlapping_repeats {
   }
 
   input {
-    String sample_name
+    String sample_id
     File mapped_bam
     File mapped_bam_bai
 
@@ -229,30 +233,30 @@ task get_reads_overlapping_repeats {
     Int threads = 1
     Int mem_gb  = 4
 
-    String docker_smrttools
+    RuntimeAttributes runtime_attributes
   }
 
-  String output_name = "~{sample_name}.repeats.bam"
+  String output_name = "~{sample_id}.repeats.bam"
   String index_name = "~{output_name}.bai"
   String output_name_with_index = "~{output_name}##idx##~{index_name}"
-  String expanded_bed_name = "~{sample_name}.expanded.bed"
+  String expanded_bed_name = "~{sample_id}.expanded.bed"
 
   Int disk_size = ceil(size(mapped_bam, 'GB') * 2 + 10)
 
   command <<<
-    set -e
+    set -euo pipefail
 
-    awk -v sz=~{expand_size} \
+    awk -v sz="~{expand_size}" \
       '{if ($2 < sz) { print $1"\t0\t"$3 + sz} else {print $1"\t"$2 - sz"\t"$3 + sz} }' \
       ~{trgt_bed} \
-      > ~{expanded_bed_name}
+      > "~{expanded_bed_name}"
 
     samtools view \
       --write-index \
       --use-index \
-      --target-file ~{expanded_bed_name} \
-      --output ~{output_name_with_index} \
-      ~{mapped_bam}
+      --target-file "~{expanded_bed_name}" \
+      --output "~{output_name_with_index}" \
+      "~{mapped_bam}"
   >>>
 
   output {
@@ -261,11 +265,16 @@ task get_reads_overlapping_repeats {
   }
 
   runtime {
-    docker: docker_smrttools
+    docker: "~{runtime_attributes.container_registry}/ptcp:3.2"
     cpu: threads
-    memory: "~{mem_gb} GB"
+    memory: "~{mem_gb}  GB"
     disk: disk_size + " GB"
     disks: "local-disk " + disk_size + " SSD"
+    preemptible: runtime_attributes.preemptible_tries
+    maxRetries: runtime_attributes.max_retries
+    awsBatchRetryAttempts: runtime_attributes.max_retries  # !UnknownRuntimeKey
+    zones: runtime_attributes.zones
+    cpuPlatform: runtime_attributes.cpu_platform
   }
 }
 
@@ -277,9 +286,9 @@ task trgt_genotype {
   }
 
   parameter_meta {
-    sample_name: {
-      help: "Name of the sample being processed",
-      label: "Sample name"
+    sample_id: {
+      help: "Identifier of the sample being processed",
+      label: "Sample ID"
     }
     sex: {
       help: "Biological sex of the sample",
@@ -329,7 +338,7 @@ task trgt_genotype {
   }
 
   input {
-    String sample_name
+    String sample_id
     String? sex
     File mapped_bam
     File mapped_bam_bai
@@ -342,43 +351,60 @@ task trgt_genotype {
     Int threads = 8
     Int mem_gb  = 16
 
-    String docker_smrttools
+    RuntimeAttributes runtime_attributes
   }
 
-  String out_prefix = "~{sample_name}.trgt"
+  String out_prefix = "~{sample_id}.trgt"
   String karyotype = if select_first([sex, "F"]) == "M" then "XY" else "XX"
 
   Int disk_size = ceil((size(mapped_bam, 'GB') + size(ref_fasta, 'GB')) * 2 + 20)
 
   command <<<
-    set -e
+    set -euo pipefail
 
     trgt --verbose genotype \
-      --threads ~{threads} \
+      --threads "~{threads}" \
       --preset targeted \
-      --genome ~{ref_fasta} \
-      --karyotype ~{karyotype} \
-      --reads ~{mapped_bam} \
-      --repeats ~{trgt_bed} \
-      --output-prefix ~{out_prefix}
+      --genome "~{ref_fasta}" \
+      --karyotype "~{karyotype}" \
+      --reads "~{mapped_bam}" \
+      --repeats "~{trgt_bed}" \
+      --output-prefix "~{out_prefix}"
 
-    gunzip -c "~{out_prefix}.vcf.gz" > ~{out_prefix}.vcf
+    bcftools sort \
+      --output-type z \
+      --output "~{out_prefix}.sorted.vcf.gz" \
+      "~{out_prefix}.vcf.gz"
+
+    bcftools index \
+      ~{if threads > 1 then "--threads " + (threads - 1) else ""} \
+      --tbi \
+      "~{out_prefix}.sorted.vcf.gz"
+
+    gunzip -c "~{out_prefix}.sorted.vcf.gz" > "~{out_prefix}.vcf"
     samtools sort -o ~{out_prefix}.sorted.spanning.bam ~{out_prefix}.spanning.bam
     samtools index ~{out_prefix}.sorted.spanning.bam
   >>>
 
   output {
-    File vcf              = "~{out_prefix}.vcf"
+    File unzipped_vcf              = "~{out_prefix}.vcf"
+    File vcf = "~{out_prefix}.sorted.vcf.gz"
+    File vcf_index = "~{out_prefix}.sorted.vcf.gz.tbi"
     File spanning_bam     = "~{out_prefix}.sorted.spanning.bam"
     File spanning_bam_bai = "~{out_prefix}.sorted.spanning.bam.bai"
   }
 
   runtime {
-    docker: docker_smrttools
+    docker: "~{runtime_attributes.container_registry}/ptcp:3.2"
     cpu: threads
-    memory: "~{mem_gb} GB"
+    memory: "~{mem_gb}  GB"
     disk: disk_size + " GB"
     disks: "local-disk " + disk_size + " SSD"
+    preemptible: runtime_attributes.preemptible_tries
+    maxRetries: runtime_attributes.max_retries
+    awsBatchRetryAttempts: runtime_attributes.max_retries  # !UnknownRuntimeKey
+    zones: runtime_attributes.zones
+    cpuPlatform: runtime_attributes.cpu_platform
   }
 }
 
@@ -390,9 +416,9 @@ task trgt_plot {
   }
 
   parameter_meta {
-    sample_name: {
-      help: "Name of the sample being processed",
-      label: "Sample name"
+    sample_id: {
+      help: "Identifier of the sample being processed",
+      label: "Sample ID"
     }
     vcf: {
       help: "Input VCF containing repeat genotypes from TRGT",
@@ -441,7 +467,7 @@ task trgt_plot {
   }
 
   input {
-    String sample_name
+    String sample_id
     File vcf
     File spanning_bam
     File spanning_bam_bai
@@ -457,29 +483,34 @@ task trgt_plot {
     Int threads = 1
     Int mem_gb  = 4
 
-    String docker_smrttools
+    RuntimeAttributes runtime_attributes
   }
 
   String show          = if (methylation) then "meth" else "motifs"
   String plot_type     = if (waterfall) then "waterfall" else "allele"
-  String output_prefix = "~{sample_name}.~{show}_~{plot_type}"
+  String output_prefix = "~{sample_id}.~{show}_~{plot_type}"
 
   Int disk_size = ceil((size(spanning_bam, 'GB') + size(ref_fasta, 'GB')) * 2 + 20)
 
   # Note: bcftools is provided by the SMRT Link toolchain in the container
   command <<<
-    bcftools query -f '%INFO/TRID\n' ~{vcf} | while read -r i; do
+    set -euo pipefail
+
+    # trgt plot exits non-zero for loci with no spanning reads, which TRGT
+    # writes as a fully missing GT ("." or "./."), so only plot loci with at
+    # least one called allele.
+    bcftools query -i 'GT~"[0-9]"' -f '%INFO/TRID\n' "~{vcf}" | while read -r i; do
       trgt plot \
-        --repeat-id "$i" \
-        --genome ~{ref_fasta} \
-        --repeats ~{trgt_bed} \
-        --spanning-reads ~{spanning_bam} \
-        --vcf ~{vcf} \
-        --show ~{show} \
-        --plot-type ~{plot_type} \
-        --image "~{output_prefix}.$(printf '%s' "$i").trgt_plot.svg"
+        --repeat-id "${i}" \
+        --genome "~{ref_fasta}" \
+        --repeats "~{trgt_bed}" \
+        --spanning-reads "~{spanning_bam}" \
+        --vcf "~{vcf}" \
+        --show "~{show}" \
+        --plot-type "~{plot_type}" \
+        --image "~{output_prefix}.$(printf '%s' "${i}").trgt_plot.svg"
     done;
-    python3 -m zipfile -c ~{output_prefix}.trgt_plots.zip ./*.trgt_plot.svg
+    python3 -m zipfile -c "~{output_prefix}.trgt_plots.zip" ./*.trgt_plot.svg
   >>>
 
   output {
@@ -487,10 +518,15 @@ task trgt_plot {
   }
 
   runtime {
-    docker: docker_smrttools
+    docker: "~{runtime_attributes.container_registry}/ptcp:3.2"
     cpu: threads
-    memory: "~{mem_gb} GB"
+    memory: "~{mem_gb}  GB"
     disk: disk_size + " GB"
     disks: "local-disk " + disk_size + " SSD"
+    preemptible: runtime_attributes.preemptible_tries
+    maxRetries: runtime_attributes.max_retries
+    awsBatchRetryAttempts: runtime_attributes.max_retries  # !UnknownRuntimeKey
+    zones: runtime_attributes.zones
+    cpuPlatform: runtime_attributes.cpu_platform
   }
 }

@@ -1,0 +1,2 @@
+us-central1-docker.pkg.dev/workflow-resources/workflow-images/hifi_solves_tools:2.2.0@sha256:190027389ca90e10f94f5fde226beeda0872a24680ce7106c07d0ddfead17305
+quay.io/pacbio/ptcp:3.2@sha256:2bfbaa0295cc0b62e784e3c6683b71a5c68915005a5d2d567b29b7b45533beed

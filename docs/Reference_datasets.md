@@ -35,3 +35,19 @@ grep -oE 'ID=[^;]*;' "${OUTPUT_BED}" | sort | uniq -d
 ```
 
 With `v2.29.0` the result has 83 loci: STRchive's 82 and `FXS_FMR1_AGG`. STRchive releases are listed at <https://github.com/dashnowlab/STRchive/releases>.
+
+## Paraphase resources
+
+### Config YAML
+
+From this repo [here](https://github.com/PacificBiosciences/ptcp/blob/3.2.1/meta/paraphase/paraphase_config.GRCh38.yaml).
+
+### Annotation VCF
+
+From this repo [here](https://github.com/PacificBiosciences/ptcp/blob/3.2.1/meta/variant_list/variant_list.GRCh38.vcf); N.B. that if further paralog regions / variants are required for interpretation, the VCF must be updated to include them.
+
+## QC resources
+
+### ptcp-qc regions BED
+
+From this repo [here](https://github.com/PacificBiosciences/ptcp/blob/3.2.1/meta/ptcp-qc/ptcp-qc.GRCh38.bed).

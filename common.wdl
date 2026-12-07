@@ -1,5 +1,7 @@
 version 1.0
 
+import "wdl-common/wdl/structs.wdl"
+
 task collect_inputs {
   meta {
     title: "Collect and process input BAMs"
@@ -50,17 +52,18 @@ task collect_inputs {
     Int threads = 4
     Int mem_gb  = 4
 
-    String docker_smrttools
+    RuntimeAttributes runtime_attributes
   }
 
   Int disk_size = ceil(size(hifi_reads, 'GB') * 3 + size(select_first([fail_reads, []]), 'GB') * 3 + 20)
 
   command <<<
-    set -e
+    set -euo pipefail
+
     collect_inputs.py \
       --hifi-bams "~{sep=';' hifi_reads}" \
       --fail-bams "~{sep=';' select_first([fail_reads,[]])}" \
-      --threads ~{threads} \
+      --threads "~{threads}" \
       --output biosamples.txt \
       --chunk-bams chunk_bams.txt
 
@@ -74,11 +77,16 @@ task collect_inputs {
   }
 
   runtime {
-    docker: docker_smrttools
+    docker: "~{runtime_attributes.container_registry}/ptcp:3.2"
     cpu: threads
-    memory: "~{mem_gb} GB"
+    memory: "~{mem_gb}  GB"
     disk: disk_size + " GB"
     disks: "local-disk " + disk_size + " SSD"
+    preemptible: runtime_attributes.preemptible_tries
+    maxRetries: runtime_attributes.max_retries
+    awsBatchRetryAttempts: runtime_attributes.max_retries  # !UnknownRuntimeKey
+    zones: runtime_attributes.zones
+    cpuPlatform: runtime_attributes.cpu_platform
   }
 }
 
@@ -90,13 +98,17 @@ task pbmm2_align_hifi {
   }
 
   parameter_meta {
-    sample_name: {
-      help: "Name of the sample being processed",
-      label: "Sample name"
+    sample_id: {
+      help: "Identifier of the sample being processed",
+      label: "Sample ID"
     }
-    unmapped_bam: {
-      help: "Input unmapped BAM file",
-      label: "Unmapped BAM"
+    hifi_reads: {
+      help: "Set of HiFi reads for the sample",
+      label: "HiFi reads"
+    }
+    fail_reads: {
+      help: "Set of fail reads for the sample",
+      label: "Fail reads"
     }
     ref_fasta: {
       help: "Reference genome in FASTA format",
@@ -137,41 +149,48 @@ task pbmm2_align_hifi {
   }
 
   input {
-    String sample_name
-    File unmapped_bam
+    String sample_id
+    Array[File] hifi_reads
+    Array[File] fail_reads
 
     File ref_fasta
 
     Int threads = 64
     Int mem_gb  = 64
 
-    String out_prefix = "~{sample_name}.mapped"
+    String out_prefix = "~{sample_id}.mapped"
 
     String log_level = "DEBUG"
-    String docker_smrttools
+
+    RuntimeAttributes runtime_attributes
   }
 
-  Int disk_size = ceil((size(unmapped_bam, 'GB') + size(ref_fasta, 'GB')) * 3 + 20)
+  Int disk_size = ceil(size(flatten([hifi_reads, fail_reads, [ref_fasta]]), 'GB') * 3 + 20)
 
   command <<<
     set -vex
+    set -uo pipefail
+
+    cat "~{write_lines(hifi_reads)}" \
+      "~{write_lines(fail_reads)}" \
+    > "~{sample_id}.reads.fofn"
 
     pbmm2 \
       align \
-      --log-level ~{log_level} \
+      --log-level "~{log_level}" \
       --log-file pbmm2.log \
       --alarms alarms.json \
-      --num-threads ~{threads} \
+      --num-threads "~{threads}" \
       --sort \
       --preset HiFi \
       --report-json mapping_stats.report.json \
-      --sample "~{sample_name}" \
+      --sample "~{sample_id}" \
       --unmapped \
-      ~{ref_fasta} \
-      ~{unmapped_bam} \
-      ~{out_prefix}.bam
+      "~{ref_fasta}" \
+      "~{sample_id}.reads.fofn" \
+      "~{out_prefix}.bam"
 
-    pbindex --num-threads ~{threads} ~{out_prefix}.bam
+    pbindex --num-threads ~{threads} "~{out_prefix}.bam"
   >>>
 
   output {
@@ -182,11 +201,16 @@ task pbmm2_align_hifi {
   }
 
   runtime {
-    docker: docker_smrttools
+    docker: "~{runtime_attributes.container_registry}/ptcp:3.2"
     cpu: threads
-    memory: "~{mem_gb} GB"
+    memory: "~{mem_gb}  GB"
     disk: disk_size + " GB"
     disks: "local-disk " + disk_size + " SSD"
+    preemptible: runtime_attributes.preemptible_tries
+    maxRetries: runtime_attributes.max_retries
+    awsBatchRetryAttempts: runtime_attributes.max_retries  # !UnknownRuntimeKey
+    zones: runtime_attributes.zones
+    cpuPlatform: runtime_attributes.cpu_platform
   }
 }
 
@@ -199,9 +223,9 @@ task tar_outputs {
  }
 
   parameter_meta {
-    sample_name: {
-      help: "Name of the sample being processed",
-      label: "Sample name"
+    sample_id: {
+      help: "Identifier of the sample being processed",
+      label: "Sample ID"
     }
     mapped_bam: {
       help: "Input aligned BAM file",
@@ -254,7 +278,7 @@ task tar_outputs {
   }
 
   input {
-    String sample_name
+    String sample_id
     File mapped_bam
     File mapped_bam_bai
     File trgt_vcf
@@ -266,43 +290,49 @@ task tar_outputs {
     File f8_json
     File sawfish_vcf
     File sawfish_vcf_tbi
-    String docker_smrttools
 
     Int mem_gb = 4
     Int threads = 1
+
+    RuntimeAttributes runtime_attributes
   }
 
   Int disk_size = ceil(size(mapped_bam, "GB") + size(trgt_spanning_bam, "GB") + size(paraphase_bam, "GB") + 5)
-  String output_tarball = "~{sample_name}.tar"
+  String output_tarball = "~{sample_id}.tar"
 
    command <<<
-     set -e
-     tar --create --verbose --file ~{output_tarball} \
+    set -euo pipefail
+    tar --create --verbose --file "~{output_tarball}" \
       --transform 's|.*/||g' \
-      ~{mapped_bam} \
-      ~{mapped_bam_bai} \
-      ~{trgt_vcf} \
-      ~{trgt_spanning_bam} \
-      ~{trgt_spanning_bam_bai} \
-      ~{paraphase_json} \
-      ~{paraphase_bam} \
-      ~{paraphase_bam_bai} \
-      ~{f8_json} \
-      ~{sawfish_vcf} \
-      ~{sawfish_vcf_tbi}
+      "~{mapped_bam}" \
+      "~{mapped_bam_bai}" \
+      "~{trgt_vcf}" \
+      "~{trgt_spanning_bam}" \
+      "~{trgt_spanning_bam_bai}" \
+      "~{paraphase_json}" \
+      "~{paraphase_bam}" \
+      "~{paraphase_bam_bai}" \
+      "~{f8_json}" \
+      "~{sawfish_vcf}" \
+      "~{sawfish_vcf_tbi}"
    >>>
 
    output {
      File sample_tarball = output_tarball
    }
 
-   runtime {
-     docker: docker_smrttools
-     cpu: threads
-     memory: "~{mem_gb} GB"
-     disk: disk_size + " GB"
-     disks: "local-disk " + disk_size + " SSD"
-   }
+  runtime {
+    docker: "~{runtime_attributes.container_registry}/ptcp:3.2"
+    cpu: threads
+    memory: "~{mem_gb}  GB"
+    disk: disk_size + " GB"
+    disks: "local-disk " + disk_size + " SSD"
+    preemptible: runtime_attributes.preemptible_tries
+    maxRetries: runtime_attributes.max_retries
+    awsBatchRetryAttempts: runtime_attributes.max_retries  # !UnknownRuntimeKey
+    zones: runtime_attributes.zones
+    cpuPlatform: runtime_attributes.cpu_platform
+  }
  }
 
 
@@ -312,13 +342,13 @@ task ptcp_qc {
     summary: "Runs pctcp-qc on a collection of sample outputs."
     description: "This task takes tarballs containing results for multiple samples, extracts them, generates a input JSON, and runs ptcp-qc to produce QC reports."
   }
- 
+
   parameter_meta {
-    tarballs: { 
+    tarballs: {
       help: "Array of tar archives, each containing outputs for one sample.",
       label: "Input tarballs"
     }
-    qc_bed: { 
+    qc_bed: {
       help: "BED file defining target regions for QC.",
       label: "QC Targets BED"
     }
@@ -328,22 +358,23 @@ task ptcp_qc {
     }
     qc_reports: {
       help: "Array of JSON files containing the QC reports generated by ptcp-qc.",
-      label: "QC Reports" 
+      label: "QC Reports"
     }
     qc_csv_reports: {
       help: "Array of CSV files containing the QC reports generated by ptcp-qc.",
       label: "QC CSV Reports"
     }
   }
- 
+
   input {
     Array[File] tarballs
     File qc_bed
     File? pt_linear_regression
-    String docker_smrttools
 
     Int threads = 16
     Int mem_gb = 8
+
+     RuntimeAttributes runtime_attributes
   }
 
   Int disk_size = length(tarballs) * 2
@@ -354,8 +385,9 @@ task ptcp_qc {
 
   # Note: ptcp-qc does not consume Paraphase VCFs (yet), so they are omitted from the manifest
   command <<<
-    set -e
-    mkdir -p ~{output_dir}
+    set -euo pipefail
+
+    mkdir -p "~{output_dir}"
     mkdir -p extracted_tarballs
 
     for tar in ~{sep=' ' tarballs}; do
@@ -402,10 +434,10 @@ with open("~{manifest_filename}", "w") as f:
 print("Created manifest at ~{manifest_filename}")
 EOF
     ptcp-qc -v analyze \
-      --manifest ~{manifest_filename} \
-      --targets-bed ~{qc_bed} \
-      --output-prefix ~{output_dir}/~{output_prefix} \
-      --threads ~{threads} \
+      --manifest "~{manifest_filename}" \
+      --targets-bed "~{qc_bed}" \
+      --output-prefix "~{output_dir}/~{output_prefix}" \
+      --threads "~{threads}" \
       --json
 
     ~{if defined(pt_linear_regression) then
@@ -414,8 +446,8 @@ EOF
   else ""
 }
 
-    ptcpqc_json_to_csv.py --inputs ~{output_dir}/~{output_prefix}*.json \
-      -o ~{output_dir}/~{output_prefix}.csv
+    ptcpqc_json_to_csv.py --inputs "~{output_dir}"/"~{output_prefix}"*.json \
+      -o "~{output_dir}/~{output_prefix}.csv"
 
     rm --recursive --force --verbose extracted_tarballs
   >>>
@@ -426,10 +458,15 @@ EOF
   }
 
   runtime {
-    docker: docker_smrttools
+    docker: "~{runtime_attributes.container_registry}/ptcp:3.2"
     cpu: threads
-    memory: "~{mem_gb} GB"
+    memory: "~{mem_gb}  GB"
     disk: disk_size + " GB"
     disks: "local-disk " + disk_size + " SSD"
+    preemptible: runtime_attributes.preemptible_tries
+    maxRetries: runtime_attributes.max_retries
+    awsBatchRetryAttempts: runtime_attributes.max_retries  # !UnknownRuntimeKey
+    zones: runtime_attributes.zones
+    cpuPlatform: runtime_attributes.cpu_platform
   }
 }
