@@ -201,7 +201,7 @@ workflow ptcp_wrapper {
     Array[File] ptcp_qc_csv_reports = data_outputs["ptcp_qc_csv_reports"] # !FileCoercion
 
     Array[File] sawfish_vcf = data_outputs["sawfish_vcf"] # !FileCoercion
-    Array[File] sawfish_vcf_tbi = index_outputs["sawfish_vcf_tbi"] # !FileCoercion
+    Array[File] sawfish_vcf_tbi = index_outputs["sawfish_vcf"] # !FileCoercion
     Array[File] sawfish_minimap2_bam = data_outputs["sawfish_minimap2_bam"] # !FileCoercion
     Array[File] sawfish_minimap2_bam_bai = index_outputs["sawfish_minimap2_bam"] # !FileCoercion
   }
